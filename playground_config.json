@@ -1,0 +1,86 @@
+{
+  "schema": [
+    {
+      "name": "startingFood",
+      "type": "number",
+      "label": "Starting Food",
+      "default": 200,
+      "min": 50,
+      "max": 800,
+      "step": 50
+    },
+    {
+      "name": "startingWood",
+      "type": "number",
+      "label": "Starting Wood",
+      "default": 200,
+      "min": 50,
+      "max": 800,
+      "step": 50
+    },
+    {
+      "name": "startingGold",
+      "type": "number",
+      "label": "Starting Gold",
+      "default": 100,
+      "min": 0,
+      "max": 600,
+      "step": 50
+    },
+    {
+      "name": "startingStone",
+      "type": "number",
+      "label": "Starting Stone",
+      "default": 200,
+      "min": 0,
+      "max": 800,
+      "step": 50
+    },
+    {
+      "name": "maxPopulation",
+      "type": "number",
+      "label": "Max Population Cap",
+      "default": 200,
+      "min": 50,
+      "max": 250,
+      "step": 25
+    },
+    {
+      "name": "gatherSpeedMultiplier",
+      "type": "number",
+      "label": "Gather Speed Multiplier",
+      "default": 1.0,
+      "min": 0.5,
+      "max": 2.5,
+      "step": 0.1
+    },
+    {
+      "name": "gameSpeed",
+      "type": "number",
+      "label": "Simulation Speed",
+      "default": 1.0,
+      "min": 0.5,
+      "max": 2.0,
+      "step": 0.1
+    },
+    {
+      "name": "aiAggression",
+      "type": "number",
+      "label": "Rival AI Pressure",
+      "default": 1.0,
+      "min": 0.5,
+      "max": 2.0,
+      "step": 0.1
+    }
+  ],
+  "values": {
+    "startingFood": 200,
+    "startingWood": 200,
+    "startingGold": 100,
+    "startingStone": 200,
+    "maxPopulation": 200,
+    "gatherSpeedMultiplier": 1.0,
+    "gameSpeed": 1.0,
+    "aiAggression": 1.0
+  }
+}

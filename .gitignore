@@ -1,0 +1,10 @@
+# Dependencies & build scratch
+node_modules/
+.build_tmp/
+*.log
+
+# Raw/candidate high-res assets (already compressed & embedded in standalone index.html)
+1782244055588285476/
+assets/
+design/
+generated_assets.ts

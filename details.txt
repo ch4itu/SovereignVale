@@ -1,0 +1,90 @@
+1. Game Overview & Victory Rules
+Core Concept: Single-player 2D isometric 2.5D medieval RTS skirmish where you build a highland realm across four Eras, manage a 4-resource economy, raise land and naval forces, and defeat rival strongholds.
+Players & Teams (2–6 Factions): Supports 2 to 6 total factions (You + 1 to 5 AI allies/opponents) via the Pre-Game Lobby Slots table, with + Add AI Player, Remove, quick presets (1v1, 2v2, 3v3, 4P FFA, 6P FFA), per-slot Team 1–4 or FFA, 6 auto-deduplicated banner colors, and a dynamic launch button reflecting the exact active mode and team format (e.g., Play Standard (2v2), Play Total War (3v3), Play Crown Guard (1v1), Play Standard (6P FFA)).
+AI Difficulty & Behavior (Easy, Moderate, Hard):
+Staggered per-AI economic manager with Era-based gather ratios, a 3-second zero-idle Settler watchdog, automatic drop-off construction when resources are >8 tiles away, automatic Cropland reseeding, proactive Cottage building, 2-tile clear build corridors, and raid shelter garrisoning with 6-second auto-return.
+Active counter-unit adaptation, 4-stage amphibious invasion state machine on water maps (STAGING → EMBARKING with 15s timeout → ESCORTED_CROSSING → BEACHHEAD_AND_REINFORCE), and High Sovereign sheltering in Crown Guard.
+Allied Team Cooperation: Teammates share live Fog of War, never deal friendly fire, pass through allied Fortress Gates, earn +30% bonus trade Gold, respect your 12-tile home resources, monitor allies every 5 seconds for relief defense, and respond to Map Flares and the collapsible Allies command bar (Defend My Base, Joint Attack, Request 200 / Gift 100 Tribute, Start Trade).
+Active Four Eras (researched at the Keep Hall):
+Settlement Era (starting Era)
+Frontier Era (500 Food, requires 2 Settlement Era buildings)
+Bastion Era (800 Food, 200 Gold, requires 2 Frontier Era buildings)
+Sovereign Era (1000 Food, 800 Gold, requires 2 Bastion Era buildings)
+Lobby also supports independent Starting Era (up to Max Sovereign) and Ending Era Cap.
+Game Modes & Win/Loss Conditions:
+Conquest / Total War: Win when every opposing team has zero surviving factions; lose when all factions on your team are eliminated (eliminated players with surviving teammates can spectate their team to victory or resign).
+Standard Skirmish: Win by Conquest, OR by holding all 5 Golden Crownstones across your team's Citadel Lorehalls for 200 seconds, OR by building and defending a Sovereign-Era Grand Monument (1000W / 1000S / 1000G) for 200 seconds.
+Time Limit (10 / 20 / 30 min): Highest combined Team score when the match timer reaches 0:00.
+Crown Guard: Each faction begins with a fortified Citadel and a High Sovereign. Win when all opposing teams' High Sovereigns are defeated; lose when your team has none left.
+Additional lobby modifiers include Peace Treaty (0/5/10/15m), Starting Resources (Standard through Infinite), Reveal Map (Normal / Explored / All Visible), All Techs, Turbo Mode (2.5x), Allow Cheats, and Save/Resume Match via browser storage.
+2. Houses & Visual Evolution
+7 Playable Houses & 5 Regional Architectural Styles (each House displays its Architecture Style in the Pre-Game Lobby):
+House Veridia — Western European (+20% faster Fletcher Yards, +1/+2 Bowman range in Bastion/Sovereign; Unique Unit: Highland Warbow)
+House Ironcrest — Western European (+20% Cavalry HP, automatic free Cropland upgrades, -20% cheaper Citadels; Unique Unit: Hatchet Warden)
+House Fjordmark — Western European (-20% cheaper Timber Wharves & Warships, +20% Infantry HP; Unique Units: Dragonship at Wharf + self-healing Oathsworn Raider at Citadel)
+House Aurelia — Mediterranean & Sunstone (-25% cheaper Lancers & Javelineers, +10%–40% building HP per Era; Unique Unit: Imperial Cuirassier)
+House Windsteppe — East Asian (+40% faster hunting, +30% faster-firing Mounted Archers/Horsebows, +25% faster Siege; Unique Unit: Steppe Horsebow)
+House Surajgarh — South Asian (-15% cheaper Settlers, +15% War Tusker & Dromedary Rider HP/armor; Unique Unit: Royal Tusker)
+House Soltlan — Mesoamerican (+15% faster Runners & Infantry attack speed, +25% faster Crownstone Gold; Unique Unit: Obsidian Warden)
+Building Sprite & 4-Era Evolution:
+Keep Halls, Highland Citadels, Highland Cottages, and Garrison Halls each have dedicated high-resolution painted regional sprites across all 5 architectural sets (Western European slate/half-timber/ashlar, Mediterranean & Sunstone ochre sandstone & turquoise domes, East Asian upturned jade-tiled pagodas & vermilion pillars, South Asian carved red sandstone & white-marble chhatri spires, Mesoamerican stepped pale-limestone pyramids & turquoise/terracotta friezes).
+Shared painted buildings receive regional stone/roof raster grading per architectural style plus pixel-level faction and Diplomacy Color remapping.
+Advancing Eras progressively scales building stature (0.88x → 0.95x → 1.03x → 1.12x), adds gilded Sovereign-Era roof accents and golden Era-up shimmer, upgrades defensive Timber Fences / Fortress Walls / Fortress Gates / Lookout Posts / Stone Spires, and layers live waving banners, Forgeworks hearth smoke, and rotating Granary windmill sails.
+Unit Visual & Tier Evolution:
+Dedicated painted sprites distinguish major classes and elite upgrades: Royal Guard (full plate & greatsword), Polearm Master (half-plate & tall tasseled halberd), Marksman / Steelbow (armored horizontal arbalest), Obsidian Warden / Runners, Powder Sapper, Matchlock Marksman (two-handed medieval arquebus), distinct mounted/elephant sprites (Outrider, Lancer Knight, Steppe Horsebow, Imperial Cuirassier, Dromedary Rider, War Tusker), distinct siege engines, and scaled Royal Caravel ship hulls.
+Automatic tight alpha bounding-box cropping keeps cavalry towering over foot soldiers (~1.60x–1.75x infantry height) and War Tuskers/siege massive (~2.0x–2.3x), with pixel-level faction recoloring, progressive tier scaling/armor luster grading, calm planted idle stances, behind-building X-ray silhouettes, and task-specific Settler tools.
+3. Maps, Sizes & Engine Architecture
+6 Selectable Maps: Highland Steppe, Deepwood Pass, Walled Courtyard, Inland Sound, Twin Fords, and Archipelago Isles (placing 2–6 factions symmetrically along scaled perimeter rings or separate islands).
+Exact Wired Dynamic Map Dimensions (mapWidth × mapHeight):
+Compact: 80 × 80
+Small: 100 × 100
+Medium: 128 × 128
+Standard (Default): 160 × 160
+Large: 200 × 200
+Giant: 240 × 240
+Colossal: 320 × 320
+Custom: Independent Width and Height sliders from 64 to 400 in steps of 16 (supporting non-square maps), verified live via a Map • W×H readout in the Lobby, Top HUD, Pause Menu, and Post-Game screen.
+Chunked Rendering & Long-Range Pathfinding:
+Chunked Rendering (Active): Terrain uses a viewport-culled 16×16 tile LRU offscreen chunk cache stamped with pixel-grained biome tiles, feathered biome transitions, worn Keep Hall footpaths, stepped rocky cliffs, and dirty-chunk invalidation only when trees fall or tiles change (paired with a cached static Minimap image).
+Progressive Long-Range Pathfinding (Active): A* runs over dynamically allocated mapWidth × mapHeight typed arrays with solid static obstacles (buildings, walls, locked/enemy gates, trees, water domains) and non-blocking moving units, stepping toward intermediate waypoints when A* node budgets cap out on giant maps—backed by decoupled persistent orders, right-hand tangent steering, idle friendly yielding, and a 1.0s → 1.5s unit pass-through unstuck failsafe.
+4. Units, Buildings & Economy
+Constructible Buildings & Tile Footprints:
+4×4: Keep Hall (trains Settlers, Era-ups, 15-unit garrison + arrow volley, Rally Horn), Highland Citadel (fortress volley, Unique Unit, Powder Sapper, Counterweight Catapult), Grand Monument.
+3×3: Garrison Hall, Fletcher Yard, Cavalry Paddock, Armorer Forgeworks (3 tiers of Melee/Ranged attack, range, and Infantry/Cavalry/Ranged armor), Highland Trade Post (resource market + Merchant Wagons), Artificer Yard, Citadel Lorehall (Lorekeepers + Crownstone storage), Highland Academy (Dressed Stonework → Vaulted Buttresses, Lead-Target Sight, Base-Defense Slits, Blackpowder, Siege Craft), Timber Wharf (shoreline dock + naval upgrades), Cropland (walkable living crop plot).
+2×2: Highland Cottage (+5 pop), Highland Granary, Timber Sawmill, Stone Ore Depot, Fish Weir (water).
+1×1: Timber Fence, Fortress Wall, Fortress Gate (swings open for allies, manual Lock/Unlock toggle), Lookout Post, Stone Spire.
+Trainable Units & Upgrade Lines:
+Keep Hall: Highland Settler.
+Garrison Hall: Footman → Swordsman → Broadsword → Royal Guard; Lancer → Glaive Guard → Polearm Master; Swift Runner → Talon Runner.
+Fletcher Yard: Bowman → Marksman → Steelbow; Javelineer → Shield Javelineer; Mounted Archer → Armored Horse Archer; Matchlock Marksman (Blackpowder).
+Cavalry Paddock: Outrider → Swift Outrider → Vanguard Rider; Lancer Knight → Iron Charger → Crown Lancer; Dromedary Rider → Heavy Dromedary; War Tusker → Ironclad Tusker.
+Artificer Yard: Ironclad Ram; Stone Hurler → Iron Hurler → Great Hurler (clears trees); Bolt Thrower → Heavy Bolt Thrower; Field Bombard (Blackpowder).
+Highland Citadel: House Unique Unit (Highland Warbow, Hatchet Warden, Steppe Horsebow, Oathsworn Raider, Imperial Cuirassier, Royal Tusker, Obsidian Warden), Powder Sapper, Counterweight Catapult (pack/unpack).
+Citadel Lorehall: Citadel Lorekeeper (heals allies, harmonic rally conversion, carries Golden Crownstones).
+Highland Trade Post: Merchant Wagon.
+Timber Wharf: Fishing Skiff, Merchant Brig, Transport Barge (5/10/20 capacity), War Cutter → Battle Cutter → Royal Caravel, Flame Barge → Brimstone Barge → Swift Flame Barge, Powder Skiff → Blast Ketch → Grand Blast Ketch, Bombard Caravel → Grand Bombard Caravel, and Dragonship (House Fjordmark).
+Economy, Drop-Offs, Croplands & Population Rules:
+Strict Gathering & Drop-Offs: Settlers only enter WORK within <= 1.2 tiles of a real non-depleted resource edge, carry up to 10 resources (displayed as Carrying: X/10 in the bottom inspector), and deposit with floating +N popups only at 100% completed, owned matching drop-offs: Wood → Keep Hall / Timber Sawmill; Food → Keep Hall / Highland Granary (+ Timber Wharf for Shore Fish); Gold & Stone → Keep Hall / Stone Ore Depot.
+Depletion & Auto-Work: Depleted trees turn into mossy stumps and clear; depleted mines, berries, and wildlife vanish and Settlers auto-retarget the nearest same-type node within 5 tiles (otherwise depositing and idling). Completing a Sawmill, Ore Depot, Granary, or Cropland automatically assigns builders to nearby matching work; switching resource types clears the old carried pocket. Multi-Settler building scales by 100% + 33% per extra builder.
+Living Croplands & Wildlife: Walkable 3×3 Croplands visually grow through 4 phases (plowed loam → green sprouts → tall green crops → swaying golden wheat → dry stubble) with optional Auto-Reseed. Dry-grass wildlife includes Highland Rams, Wild Stags, and huntable Highland Boars (340 Food); water holds Shore Fish and Deep Sea Fish.
+Population: Expanded in increments of +5 per Highland Cottage (plus Keep Hall/Citadel housing) up to the lobby Pop Limit (50–300).
+5. How to Play (Desktop & Mobile Controls)
+Unit Selection & Smart Orders:
+Left-Click / Tap: Select unit or building (Shift+Click selects multiple matching production buildings).
+Double-Click / Double-Tap: Select all visible friendly units of the same type on screen.
+Left-Click Drag (or Box Select on Mobile): Draw a selection box that prioritizes military units over Settlers when both are inside.
+Right-Click / 1-Tap Target (Mobile): Smart Move, Gather, Build/Repair, Attack, Garrison, Embark/Unload, or Rally Flag order. Hold Shift + Right-Click to queue sequential waypoints.
+Multi-Building Placement & Drag-Line Walls:
+Hold Ctrl or Shift while clicking to keep placement mode active and append foundations sequentially onto the selected Settlers' build queue.
+Click and drag Timber Fences and Fortress Walls to place straight or L-shaped wall segments in one motion.
+Cancel placement via Right-Click, Esc, releasing Ctrl/Shift, or when resources run out. On Mobile, toggle [Multi-Build: OFF / ON] and tap [Done] when finished.
+Diplomacy Colors (Alt + G): Press Alt + G or tap the Shield button next to the Minimap to switch both the battlefield and Minimap instantaneously between Standard Banner Colors and Diplomacy Colors (You = Teal, Allies = Gold, Enemies = Red).
+Desktop Hotkeys & Formations:
+Ctrl+1–9 assign / 1–9 recall control groups (double-tap centers camera); H Keep Hall; K High Sovereign; . cycle Idle Settlers; , cycle Idle Military; Spacebar tap centers on selection; B Economic Build; V Military Build; G Garrison; Z Patrol; A Attack-Move; F or Alt+Click drop Team Map Flare; Delete scuttle; F3 Pause; Enter Command Console (when cheats enabled).
+4 Formations (Line, Box, Staggered, Flank) and 4 Stances (Aggressive, Defensive, Hold Position, No Attack) in the command card.
+Camera Pan, Zoom & Speed:
+Desktop Pan/Zoom: WASD / Arrow keys, Middle-Mouse drag, Space + Left-Drag, Minimap click/drag, and Mouse-Wheel zoom. Edge Pan is OFF by default (toggleable in Pause/Options and strictly halted when leaving the canvas or hovering HUD).
+Game Speed: Defaults to 1.0x (Normal) across every mode/preset, with 1.5x (Fast), 2.0x (Very Fast), and Pause (|| / F3).
+Mobile Portrait & Landscape + Fullscreen:
+Adapts seamlessly between Portrait (compact 2-row top bar, slightly zoomed-out overview, 1-tap collapsible corner minimap, single-row bottom quick bar [Pan/Box], [Keep], [Idle], [Mil], [Horn], and contextual slide-up Command Drawer with X dismiss) and Landscape (streamlined 3-panel bottom bar) with no rotate lock, hard browser gesture locks, midpoint-anchored 2-finger pinch zoom, >= 44px tap targets, and a UI Mode: Auto / Mobile / Desktop toggle in the Pause menu.
+The synchronous [ ] Fullscreen button in both the Pre-Game Lobby and Top HUD enters native browser fullscreen and automatically falls back to Max-Viewport Theater Mode on iOS Safari or restricted iframes with a 3-second Home Screen tip.
