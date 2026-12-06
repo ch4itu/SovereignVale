@@ -640,6 +640,7 @@ export interface LobbySlot {
   isHuman: boolean;
   playerName?: string;
   peerId?: string;
+  isReady?: boolean;
   house: HouseId;
   team: TeamId;
   color: TeamColorId;

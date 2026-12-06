@@ -15,6 +15,12 @@ import {
   UnitTypeId,
 } from './constants';
 import {
+  LOBBY_PROTOCOL_VERSION,
+  LobbyDirectoryHost,
+  RoomListing,
+  RoomListingSlot,
+} from './lobbyDirectory';
+import {
   activateSpyNetwork,
   addBanner,
   addTeamMessage,
@@ -85,6 +91,7 @@ export type MpConnectionStatus =
   | 'connecting'
   | 'hosting'
   | 'connected'
+  | 'reconnecting'
   | 'error';
 
 export interface MpPeerInfo {
@@ -298,10 +305,12 @@ export interface WorldSyncSnapshot {
 }
 
 export type MpWireMessage =
-  | {type: 'hello'; name: string}
+  | {type: 'hello'; name: string; pid: string}
   | {
       type: 'lobby_state';
       roomCode: string;
+      roomTitle?: string;
+      isPublic?: boolean;
       settings: MatchSettings;
       peers: MpPeerInfo[];
       yourSlotIndex: number;
@@ -313,6 +322,7 @@ export type MpWireMessage =
       color?: TeamColorId;
       team?: TeamId;
       name?: string;
+      ready?: boolean;
     }
   | {type: 'chat'; entry: MpChatEntry}
   | {type: 'chat_send'; text: string}
@@ -376,6 +386,126 @@ export function buildInviteUrl(roomCode: string): string {
   }
   const base = `${window.location.origin}${window.location.pathname}`;
   return `${base}?room=${encodeURIComponent(roomCode)}`;
+}
+
+const PID_STORAGE_KEY = 'sv_player_id';
+const LAST_ROOM_STORAGE_KEY = 'sv_last_room';
+const LAST_ROOM_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+let memoryPlayerId: string | null = null;
+
+function randomId16(): string {
+  const chars = 'abcdefghijkmnopqrstuvwxyz23456789';
+  let out = '';
+  for (let i = 0; i < 16; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
+export function getLocalPlayerId(): string {
+  try {
+    const existing = window.sessionStorage?.getItem(PID_STORAGE_KEY);
+    if (existing && existing.length >= 8) return existing;
+    const created = randomId16();
+    window.sessionStorage?.setItem(PID_STORAGE_KEY, created);
+    return created;
+  } catch {
+    if (!memoryPlayerId) memoryPlayerId = randomId16();
+    return memoryPlayerId;
+  }
+}
+
+export function getLastRoom(): {code: string; ts: number} | null {
+  try {
+    const raw = window.sessionStorage?.getItem(LAST_ROOM_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {code?: unknown; ts?: unknown};
+    if (typeof parsed.code !== 'string' || typeof parsed.ts !== 'number') {
+      return null;
+    }
+    const clean = sanitizeRoomCode(parsed.code);
+    if (clean.length < 4 || Date.now() - parsed.ts > LAST_ROOM_MAX_AGE_MS) {
+      window.sessionStorage?.removeItem(LAST_ROOM_STORAGE_KEY);
+      return null;
+    }
+    return {code: clean, ts: parsed.ts};
+  } catch {
+    return null;
+  }
+}
+
+export function setLastRoom(code: string): void {
+  const clean = sanitizeRoomCode(code);
+  if (clean.length < 4) return;
+  try {
+    window.sessionStorage?.setItem(
+      LAST_ROOM_STORAGE_KEY,
+      JSON.stringify({code: clean, ts: Date.now()}),
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function clearLastRoom(): void {
+  try {
+    window.sessionStorage?.removeItem(LAST_ROOM_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function buildRoomListing(
+  settings: MatchSettings,
+  meta: {
+    code: string;
+    title: string;
+    host: string;
+    matchActive: boolean;
+    createdAt: number;
+    startedAt?: number;
+  },
+): RoomListing {
+  const slots: RoomListingSlot[] = settings.slots.slice(0, 6).map((s, idx) => ({
+    h: s.house,
+    c: s.color,
+    t: s.team,
+    n: s.isHuman
+      ? (s.playerName || (idx === 0 ? meta.host : `Player ${idx + 1}`)).slice(0, 18)
+      : undefined,
+    ai: !s.isHuman,
+    d: !s.isHuman ? s.difficulty : undefined,
+    r: s.isHuman ? (idx === 0 ? true : Boolean(s.isReady)) : undefined,
+  }));
+  const humans = settings.slots.filter((s) => s.isHuman).length;
+  const openAiSeats = settings.slots.filter((s, idx) => idx > 0 && !s.isHuman).length;
+  const openSeats = openAiSeats + Math.max(0, 6 - settings.slots.length);
+
+  return {
+    v: LOBBY_PROTOCOL_VERSION,
+    code: meta.code,
+    title: meta.title.trim().slice(0, 32) || `${meta.host}'s Realm`.slice(0, 32),
+    host: meta.host.trim().slice(0, 18) || 'Host',
+    status: meta.matchActive ? 'playing' : 'lobby',
+    mode: settings.gameMode,
+    map: settings.mapType,
+    w: settings.mapWidth,
+    h: settings.mapHeight,
+    slots,
+    humans,
+    maxPlayers: 6,
+    openSeats,
+    era: settings.startingEra,
+    pop: settings.popCap,
+    spd: settings.gameSpeed,
+    vic: settings.victoryCondition,
+    res: settings.startingResources,
+    treaty: settings.treatyMinutes,
+    reveal: settings.revealMode,
+    createdAt: meta.createdAt,
+    startedAt: meta.matchActive ? meta.startedAt : undefined,
+    ts: Date.now(),
+  };
 }
 
 // ============================================================================
@@ -1097,6 +1227,7 @@ export interface MpCallbacks {
   ) => void;
   onClientSnapshot: (snap: WorldSyncSnapshot) => void;
   onHostSettingsMutate: (mutator: (prev: MatchSettings) => MatchSettings) => void;
+  onHostClientRejoined: (peerId: string) => void;
   onDisconnected: (reason: string) => void;
 }
 
@@ -1104,11 +1235,14 @@ export class MultiplayerManager {
   public role: MpRole = 'offline';
   public status: MpConnectionStatus = 'idle';
   public roomCode = '';
+  public roomTitle = '';
+  public isPublic = true;
   public localName = 'Commander';
   public localSlotIndex = 0;
   public peers: MpPeerInfo[] = [];
   public chat: MpChatEntry[] = [];
   public errorMsg: string | null = null;
+  public reconnectAttempt = 0;
 
   private peer: Peer | null = null;
   private hostConn: DataConnection | null = null;
@@ -1117,6 +1251,16 @@ export class MultiplayerManager {
   private snapSeq = 0;
   private lastResAmounts = new Map<string, number>();
   private latestHostSettings: MatchSettings | null = null;
+  private directory: LobbyDirectoryHost | null = null;
+  private directoryHeartbeatTimer: number | null = null;
+  private publishDebounceTimer: number | null = null;
+  private matchActive = false;
+  private inMatch = false;
+  private leavingIntentionally = false;
+  private reconnectTimer: number | null = null;
+  private pidBySlot = new Map<number, string>();
+  private createdAt = Date.now();
+  private startedAt: number | undefined = undefined;
   private cb: MpCallbacks;
 
   constructor(callbacks: MpCallbacks) {
@@ -1137,20 +1281,32 @@ export class MultiplayerManager {
   public async hostRoom(
     playerName: string,
     initialSettings: MatchSettings,
+    opts?: {title?: string; isPublic?: boolean},
   ): Promise<void> {
     this.leave(false);
+    this.leavingIntentionally = false;
     this.role = 'host';
     this.status = 'connecting';
     this.errorMsg = null;
-    this.localName = playerName.trim() || 'Host';
+    this.localName = playerName.trim().slice(0, 18) || 'Host';
+    this.roomTitle =
+      (opts?.title ?? `${this.localName}'s Realm`).trim().slice(0, 32) ||
+      `${this.localName}'s Realm`;
+    this.isPublic = opts?.isPublic ?? true;
+    this.createdAt = Date.now();
+    this.startedAt = undefined;
+    this.matchActive = false;
     this.localSlotIndex = 0;
     this.roomCode = generateRoomCode();
     this.chat = [];
+    this.pidBySlot.clear();
+    this.pidBySlot.set(0, getLocalPlayerId());
 
     const hostSlots: LobbySlot[] = initialSettings.slots.map((s, idx) => ({
       ...s,
       id: idx,
       isHuman: idx === 0,
+      isReady: idx === 0,
       playerName: idx === 0 ? this.localName : undefined,
       peerId: idx === 0 ? 'host' : undefined,
     }));
@@ -1181,6 +1337,7 @@ export class MultiplayerManager {
           ...s,
           id: idx,
           isHuman: idx === 0,
+          isReady: idx === 0,
           playerName: idx === 0 ? this.localName : undefined,
           peerId: idx === 0 ? 'host' : undefined,
         }));
@@ -1188,13 +1345,30 @@ export class MultiplayerManager {
         this.latestHostSettings = merged;
         return merged;
       });
-      this.pushSystemChat(`Room ${this.roomCode} opened. Share the Room Code or Invite Link!`);
+      this.pushSystemChat(
+        `Room ${this.roomCode} opened. ${this.isPublic ? 'Listed in Lobby Browser & ' : ''}Share Code / Invite Link!`,
+      );
       this.emitStatus();
       this.startPingLoop();
+      if (this.isPublic) {
+        this.directory = new LobbyDirectoryHost(this.roomCode);
+        this.schedulePublish();
+      }
+      this.startDirectoryHeartbeat();
     });
 
     p.on('connection', (conn) => {
       this.handleIncomingClient(conn);
+    });
+
+    p.on('disconnected', () => {
+      try {
+        if (!this.leavingIntentionally && this.peer === p && !p.destroyed) {
+          p.reconnect();
+        }
+      } catch {
+        // Ignore PeerJS signaling reconnect errors
+      }
     });
 
     p.on('error', (err) => {
@@ -1203,6 +1377,68 @@ export class MultiplayerManager {
       this.errorMsg = `Network error: ${msg}`;
       this.emitStatus();
     });
+  }
+
+  public setRoomVisibility(isPublic: boolean) {
+    if (this.role !== 'host') return;
+    if (this.isPublic === isPublic) return;
+    this.isPublic = isPublic;
+    if (!isPublic) {
+      this.directory?.close();
+      this.directory = null;
+      this.pushSystemChat('Room switched to Private (invite code only).');
+    } else {
+      if (!this.directory && this.roomCode) {
+        this.directory = new LobbyDirectoryHost(this.roomCode);
+      }
+      this.publishListingNow();
+      this.pushSystemChat('Room is now Public in the Lobby Browser.');
+    }
+    if (this.latestHostSettings) {
+      this.broadcastLobbyState(this.latestHostSettings);
+    }
+    this.emitStatus();
+  }
+
+  private startDirectoryHeartbeat() {
+    if (this.directoryHeartbeatTimer !== null) {
+      window.clearInterval(this.directoryHeartbeatTimer);
+    }
+    this.directoryHeartbeatTimer = window.setInterval(() => {
+      this.publishListingNow();
+    }, 20000);
+  }
+
+  private schedulePublish() {
+    if (this.role !== 'host' || !this.isPublic) return;
+    if (this.publishDebounceTimer !== null) {
+      window.clearTimeout(this.publishDebounceTimer);
+    }
+    this.publishDebounceTimer = window.setTimeout(() => {
+      this.publishDebounceTimer = null;
+      this.publishListingNow();
+    }, 750);
+  }
+
+  private publishListingNow() {
+    if (
+      this.role !== 'host' ||
+      !this.isPublic ||
+      !this.directory ||
+      !this.latestHostSettings ||
+      !this.roomCode
+    ) {
+      return;
+    }
+    const listing = buildRoomListing(this.latestHostSettings, {
+      code: this.roomCode,
+      title: this.roomTitle,
+      host: this.localName,
+      matchActive: this.matchActive,
+      createdAt: this.createdAt,
+      startedAt: this.startedAt,
+    });
+    this.directory.publish(listing);
   }
 
   public async joinRoom(rawCode: string, playerName: string): Promise<void> {
@@ -1215,15 +1451,49 @@ export class MultiplayerManager {
     }
 
     this.leave(false);
+    this.leavingIntentionally = false;
     this.role = 'client';
     this.status = 'connecting';
     this.errorMsg = null;
     this.roomCode = cleanCode;
-    this.localName = playerName.trim() || 'Commander';
+    this.roomTitle = '';
+    this.localName = playerName.trim().slice(0, 18) || 'Commander';
+    this.inMatch = false;
+    this.reconnectAttempt = 0;
     this.peers = [];
     this.chat = [];
     this.emitStatus();
 
+    this.connectToHost(cleanCode);
+  }
+
+  private destroyPeerOnly() {
+    if (this.pingTimer !== null) {
+      window.clearInterval(this.pingTimer);
+      this.pingTimer = null;
+    }
+    if (this.hostConn) {
+      const c = this.hostConn;
+      this.hostConn = null;
+      try {
+        c.close();
+      } catch {
+        // Ignore close errors
+      }
+    }
+    if (this.peer) {
+      const oldPeer = this.peer;
+      this.peer = null;
+      try {
+        oldPeer.destroy();
+      } catch {
+        // Ignore destroy errors
+      }
+    }
+  }
+
+  private connectToHost(cleanCode: string) {
+    this.destroyPeerOnly();
     const p = new Peer({
       config: {iceServers: ICE_SERVERS},
       debug: 0,
@@ -1231,14 +1501,22 @@ export class MultiplayerManager {
     this.peer = p;
 
     p.on('open', () => {
+      if (this.peer !== p) return;
       const conn = p.connect(`${PEER_PREFIX}${cleanCode}`, {reliable: true});
       this.hostConn = conn;
 
       conn.on('open', () => {
-        this.status = 'connected';
+        if (this.hostConn !== conn) return;
         this.errorMsg = null;
-        this.sendToHost({type: 'hello', name: this.localName});
-        this.emitStatus();
+        this.sendToHost({
+          type: 'hello',
+          name: this.localName,
+          pid: getLocalPlayerId(),
+        });
+        if (!this.inMatch) {
+          this.status = 'connected';
+          this.emitStatus();
+        }
         this.startPingLoop();
       });
 
@@ -1247,20 +1525,45 @@ export class MultiplayerManager {
       });
 
       conn.on('close', () => {
-        if (this.role === 'client') {
-          this.leave(false);
-          this.cb.onDisconnected('Disconnected from Host.');
+        if (this.hostConn !== conn) return;
+        if (this.role === 'client' && !this.leavingIntentionally) {
+          if (this.inMatch) {
+            this.beginReconnect();
+          } else {
+            this.leave(false);
+            this.cb.onDisconnected('Disconnected from Host.');
+          }
         }
       });
 
       conn.on('error', (err) => {
+        if (this.hostConn !== conn) return;
+        if (this.role === 'client' && this.inMatch && !this.leavingIntentionally) {
+          this.beginReconnect();
+          return;
+        }
         this.status = 'error';
         this.errorMsg = `Connection error: ${err?.message || String(err)}`;
         this.emitStatus();
       });
     });
 
+    p.on('disconnected', () => {
+      try {
+        if (!this.leavingIntentionally && this.peer === p && !p.destroyed) {
+          p.reconnect();
+        }
+      } catch {
+        // Ignore reconnect errors
+      }
+    });
+
     p.on('error', (err) => {
+      if (this.peer !== p) return;
+      if (this.role === 'client' && this.inMatch && !this.leavingIntentionally) {
+        this.beginReconnect();
+        return;
+      }
       const msg = err?.message || String(err);
       this.status = 'error';
       this.errorMsg = msg.includes('Could not connect to peer')
@@ -1268,6 +1571,42 @@ export class MultiplayerManager {
         : `Network error: ${msg}`;
       this.emitStatus();
     });
+  }
+
+  private beginReconnect() {
+    if (this.leavingIntentionally || this.role !== 'client' || !this.inMatch) {
+      return;
+    }
+    this.destroyPeerOnly();
+    if (this.reconnectTimer !== null) {
+      return;
+    }
+    if (this.reconnectAttempt >= 10) {
+      clearLastRoom();
+      this.leave(false);
+      this.cb.onDisconnected('Lost connection to the Host — the battle may have ended.');
+      return;
+    }
+    this.reconnectAttempt++;
+    this.status = 'reconnecting';
+    this.emitStatus();
+    this.reconnectTimer = window.setTimeout(() => {
+      this.reconnectTimer = null;
+      if (this.role === 'client' && this.inMatch && !this.leavingIntentionally) {
+        this.connectToHost(this.roomCode);
+      }
+    }, 3000);
+  }
+
+  public debugDropConnection() {
+    this.leavingIntentionally = false;
+    if (this.hostConn) {
+      try {
+        this.hostConn.close();
+      } catch {
+        // Ignore debug close errors
+      }
+    }
   }
 
   private handleIncomingClient(conn: DataConnection) {
@@ -1281,7 +1620,11 @@ export class MultiplayerManager {
 
       if (msg.type === 'hello') {
         const cleanName = (msg.name || 'Player').trim().slice(0, 18) || 'Player';
-        this.assignPeerToSlot(conn.peer, cleanName);
+        const cleanPid =
+          typeof msg.pid === 'string' && msg.pid.trim().length >= 4
+            ? msg.pid.trim().slice(0, 32)
+            : conn.peer;
+        this.assignPeerToSlot(conn.peer, cleanName, cleanPid);
         return;
       }
 
@@ -1324,6 +1667,7 @@ export class MultiplayerManager {
                   ...s,
                   house: msg.house ?? s.house,
                   team: msg.team ?? s.team,
+                  isReady: typeof msg.ready === 'boolean' ? msg.ready : s.isReady,
                   playerName: msg.name ? msg.name.slice(0, 18) : s.playerName,
                 }
               : s,
@@ -1367,7 +1711,53 @@ export class MultiplayerManager {
     });
   }
 
-  private assignPeerToSlot(peerId: string, name: string) {
+  private assignPeerToSlot(peerId: string, name: string, pid: string) {
+    if (this.matchActive) {
+      let rejoinIdx = -1;
+      for (const [slotIdx, savedPid] of this.pidBySlot.entries()) {
+        if (slotIdx > 0 && savedPid === pid) {
+          rejoinIdx = slotIdx;
+          break;
+        }
+      }
+      if (rejoinIdx === -1) {
+        const conn = this.clientConns.get(peerId);
+        if (conn) {
+          this.safeSend(conn, {
+            type: 'room_closed',
+            reason: 'This battle is already in progress.',
+          });
+          conn.close();
+        }
+        return;
+      }
+
+      this.peers = this.peers.filter(
+        (p) => p.slotIndex !== rejoinIdx && p.peerId !== peerId,
+      );
+      this.peers.push({
+        peerId,
+        name,
+        slotIndex: rejoinIdx,
+        connected: true,
+        pingMs: 25,
+      });
+
+      this.cb.onHostSettingsMutate((prev) => {
+        const slots = prev.slots.map((s, idx) =>
+          idx === rejoinIdx ? {...s, isHuman: true, playerName: name, peerId} : s,
+        );
+        const merged = {...prev, slots};
+        this.latestHostSettings = merged;
+        return merged;
+      });
+      this.pushSystemChat(`${name} rejoined the battle!`);
+      this.emitStatus();
+      this.schedulePublish();
+      this.cb.onHostClientRejoined(peerId);
+      return;
+    }
+
     this.cb.onHostSettingsMutate((prev) => {
       const slots = [...prev.slots];
       let slotIdx = slots.findIndex((s, i) => i > 0 && !s.isHuman);
@@ -1389,6 +1779,7 @@ export class MultiplayerManager {
           slots.push({
             id: slotIdx,
             isHuman: true,
+            isReady: false,
             playerName: name,
             peerId,
             house: nextHouse,
@@ -1409,11 +1800,13 @@ export class MultiplayerManager {
         slots[slotIdx] = {
           ...slots[slotIdx],
           isHuman: true,
+          isReady: false,
           playerName: name,
           peerId,
         };
       }
 
+      this.pidBySlot.set(slotIdx, pid);
       this.peers = this.peers.filter((p) => p.peerId !== peerId);
       this.peers.push({
         peerId,
@@ -1428,6 +1821,7 @@ export class MultiplayerManager {
       this.pushSystemChat(`${name} joined in Slot ${slotIdx + 1}!`);
       this.broadcastLobbyState(merged);
       this.emitStatus();
+      this.schedulePublish();
       return merged;
     });
   }
@@ -1436,12 +1830,30 @@ export class MultiplayerManager {
     this.clientConns.delete(peerId);
     const departing = this.peers.find((p) => p.peerId === peerId);
     if (!departing) return;
+
+    if (this.matchActive) {
+      departing.connected = false;
+      this.pushSystemChat(
+        `${departing.name} lost connection — they can rejoin from the same tab.`,
+      );
+      this.emitStatus();
+      this.schedulePublish();
+      return;
+    }
+
+    this.pidBySlot.delete(departing.slotIndex);
     this.peers = this.peers.filter((p) => p.peerId !== peerId);
 
     this.cb.onHostSettingsMutate((prev) => {
       const slots = prev.slots.map((s, idx) =>
         idx === departing.slotIndex && s.peerId === peerId
-          ? {...s, isHuman: false, playerName: undefined, peerId: undefined}
+          ? {
+              ...s,
+              isHuman: false,
+              isReady: false,
+              playerName: undefined,
+              peerId: undefined,
+            }
           : s,
       );
       const merged = {...prev, slots};
@@ -1449,6 +1861,7 @@ export class MultiplayerManager {
       this.pushSystemChat(`${departing.name} left the room (Slot ${departing.slotIndex + 1} reverted to AI).`);
       this.broadcastLobbyState(merged);
       this.emitStatus();
+      this.schedulePublish();
       return merged;
     });
   }
@@ -1471,6 +1884,8 @@ export class MultiplayerManager {
 
     if (msg.type === 'lobby_state') {
       this.roomCode = msg.roomCode;
+      if (msg.roomTitle !== undefined) this.roomTitle = msg.roomTitle;
+      if (typeof msg.isPublic === 'boolean') this.isPublic = msg.isPublic;
       this.peers = msg.peers;
       this.localSlotIndex = msg.yourSlotIndex;
       this.chat = msg.chat;
@@ -1487,7 +1902,16 @@ export class MultiplayerManager {
     }
 
     if (msg.type === 'match_start') {
+      this.inMatch = true;
+      this.status = 'connected';
+      this.reconnectAttempt = 0;
+      if (this.reconnectTimer !== null) {
+        window.clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+      }
+      setLastRoom(this.roomCode);
       this.localSlotIndex = msg.localFactionId;
+      this.emitStatus();
       this.cb.onClientMatchStart(
         msg.settings,
         msg.seed,
@@ -1506,6 +1930,7 @@ export class MultiplayerManager {
 
     if (msg.type === 'room_closed') {
       const reason = msg.reason || 'Host closed the room.';
+      clearLastRoom();
       this.leave(false);
       this.cb.onDisconnected(reason);
     }
@@ -1516,14 +1941,35 @@ export class MultiplayerManager {
     // Keep peer slot indices synchronized with slots array
     const syncedSlots = settings.slots.map((s, idx) => {
       if (idx === 0) {
-        return {...s, id: 0, isHuman: true, playerName: this.localName, peerId: 'host'};
+        return {
+          ...s,
+          id: 0,
+          isHuman: true,
+          isReady: true,
+          playerName: this.localName,
+          peerId: 'host',
+        };
       }
       const p = this.peers.find((x) => x.peerId === s.peerId);
       if (p) {
         p.slotIndex = idx;
-        return {...s, id: idx, isHuman: true, playerName: p.name, peerId: p.peerId};
+        return {
+          ...s,
+          id: idx,
+          isHuman: true,
+          isReady: Boolean(s.isReady),
+          playerName: p.name,
+          peerId: p.peerId,
+        };
       }
-      return {...s, id: idx, isHuman: false, playerName: undefined, peerId: undefined};
+      return {
+        ...s,
+        id: idx,
+        isHuman: false,
+        isReady: false,
+        playerName: undefined,
+        peerId: undefined,
+      };
     });
     const cleanSettings: MatchSettings = {...settings, slots: syncedSlots};
     this.latestHostSettings = cleanSettings;
@@ -1534,12 +1980,15 @@ export class MultiplayerManager {
       this.safeSend(conn, {
         type: 'lobby_state',
         roomCode: this.roomCode,
+        roomTitle: this.roomTitle,
+        isPublic: this.isPublic,
         settings: cleanSettings,
         peers: this.peers,
         yourSlotIndex: peerInfo.slotIndex,
         chat: this.chat,
       });
     }
+    this.schedulePublish();
   }
 
   public sendSlotUpdate(patch: {
@@ -1547,6 +1996,7 @@ export class MultiplayerManager {
     color?: TeamColorId;
     team?: TeamId;
     name?: string;
+    ready?: boolean;
   }) {
     if (this.role !== 'client') return;
     this.sendToHost({type: 'slot_update', ...patch});
@@ -1591,6 +2041,14 @@ export class MultiplayerManager {
     }
   }
 
+  private resetResourceBaseline(world: WorldState) {
+    this.lastResAmounts.clear();
+    for (let i = 0; i < world.resources.length; i++) {
+      const r = world.resources[i];
+      this.lastResAmounts.set(r.id, Math.round(r.amount));
+    }
+  }
+
   public broadcastMatchStart(
     world: WorldState,
     settings: MatchSettings,
@@ -1598,18 +2056,16 @@ export class MultiplayerManager {
     isSimPaused: boolean,
   ) {
     if (this.role !== 'host') return;
+    this.matchActive = true;
+    this.startedAt = Date.now();
     this.snapSeq = 1;
-    this.lastResAmounts.clear();
-    for (let i = 0; i < world.resources.length; i++) {
-      const r = world.resources[i];
-      this.lastResAmounts.set(r.id, Math.round(r.amount));
-    }
+    this.resetResourceBaseline(world);
     const terrainRle = encodeUint8Rle(world.terrain);
     const elevationRle = encodeUint8Rle(world.elevation);
     const snap = buildWorldSyncSnapshot(world, this.snapSeq, gameSpeed, isSimPaused, true);
 
     for (const [pid, conn] of this.clientConns.entries()) {
-      const peerInfo = this.peers.find((x) => x.peerId === pid);
+      const peerInfo = this.peers.find((x) => x.peerId === pid && x.connected);
       if (!peerInfo) continue;
       this.safeSend(conn, {
         type: 'match_start',
@@ -1621,6 +2077,39 @@ export class MultiplayerManager {
         snap,
       });
     }
+    this.schedulePublish();
+  }
+
+  public sendMatchStartTo(
+    peerId: string,
+    world: WorldState,
+    settings: MatchSettings,
+    gameSpeed: GameSpeedPreset,
+    isSimPaused: boolean,
+  ) {
+    if (this.role !== 'host') return;
+    const conn = this.clientConns.get(peerId);
+    const peerInfo = this.peers.find((x) => x.peerId === peerId);
+    if (!conn || !peerInfo) return;
+    this.resetResourceBaseline(world);
+    const terrainRle = encodeUint8Rle(world.terrain);
+    const elevationRle = encodeUint8Rle(world.elevation);
+    const snap = buildWorldSyncSnapshot(
+      world,
+      ++this.snapSeq,
+      gameSpeed,
+      isSimPaused,
+      true,
+    );
+    this.safeSend(conn, {
+      type: 'match_start',
+      settings,
+      seed: world.mapSeed,
+      localFactionId: peerInfo.slotIndex,
+      terrainRle,
+      elevationRle,
+      snap,
+    });
   }
 
   public broadcastWorldSnapshot(
@@ -1681,6 +2170,26 @@ export class MultiplayerManager {
   }
 
   public leave(notifyPeers = true) {
+    this.leavingIntentionally = true;
+    if (notifyPeers) {
+      clearLastRoom();
+    }
+    if (this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.publishDebounceTimer !== null) {
+      window.clearTimeout(this.publishDebounceTimer);
+      this.publishDebounceTimer = null;
+    }
+    if (this.directoryHeartbeatTimer !== null) {
+      window.clearInterval(this.directoryHeartbeatTimer);
+      this.directoryHeartbeatTimer = null;
+    }
+    if (this.directory) {
+      this.directory.close();
+      this.directory = null;
+    }
     if (this.pingTimer !== null) {
       window.clearInterval(this.pingTimer);
       this.pingTimer = null;
@@ -1717,9 +2226,16 @@ export class MultiplayerManager {
     this.role = 'offline';
     this.status = 'idle';
     this.roomCode = '';
+    this.roomTitle = '';
+    this.isPublic = true;
     this.localSlotIndex = 0;
     this.peers = [];
     this.errorMsg = null;
+    this.matchActive = false;
+    this.inMatch = false;
+    this.reconnectAttempt = 0;
+    this.startedAt = undefined;
+    this.pidBySlot.clear();
     this.emitStatus();
   }
 

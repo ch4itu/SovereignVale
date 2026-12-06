@@ -4,6 +4,8 @@ module.exports = {
     './App.tsx',
     './HudConsole.tsx',
     './SkirmishModals.tsx',
+    './LobbyBrowser.tsx',
+    './mapThumbnails.tsx',
     './index.tsx',
     './utils/**/*.{ts,tsx}',
   ],

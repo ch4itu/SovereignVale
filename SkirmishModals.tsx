@@ -1,25 +1,29 @@
 import {
   ArrowLeft,
   BookOpen,
+  Check,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Copy,
   Crown,
   Globe,
   HelpCircle,
   Home,
+  Lock,
   Play,
   RotateCw,
   Settings,
   Shield,
   Sparkles,
   Swords,
+  Users,
   Volume2,
   VolumeX,
   X,
   Zap,
 } from 'lucide-react';
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {
   ARCH_SET_DEFS,
   ASSETS_MANIFEST,
@@ -69,6 +73,8 @@ import {
   VictoryConditionId,
 } from './constants';
 import {FullscreenIcon, HouseCrest} from './HudConsole';
+import {LobbyBrowserView} from './LobbyBrowser';
+import {MapThumbnail} from './mapThumbnails';
 import {SavedMatchSummary} from './matchStorage';
 import {
   buildInviteUrl,
@@ -358,22 +364,28 @@ interface PreGameLobbyProps {
   mpRole: MpRole;
   mpStatus: MpConnectionStatus;
   mpRoomCode: string;
+  mpRoomTitle: string;
+  mpIsPublic: boolean;
   mpPeers: MpPeerInfo[];
   mpLocalSlotIndex: number;
   mpChat: MpChatEntry[];
   mpError: string | null;
   mpPlayerName: string;
   mpJoinCode: string;
+  lastRoom: {code: string; ts: number} | null;
   onMpPlayerNameChange: (name: string) => void;
   onMpJoinCodeChange: (code: string) => void;
-  onMpHostRoom: () => void;
-  onMpJoinRoom: () => void;
+  onMpHostRoom: (opts: {title: string; isPublic: boolean}) => void;
+  onMpJoinRoom: (code?: string) => void;
   onMpLeaveRoom: () => void;
+  onMpSetVisibility: (isPublic: boolean) => void;
+  onMpRejoinLast: () => void;
   onMpSendChat: (text: string) => void;
   onMpClientSlotUpdate: (patch: {
     house?: HouseId;
     color?: TeamColorId;
     team?: TeamId;
+    ready?: boolean;
   }) => void;
 }
 
@@ -390,29 +402,45 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
   mpRole,
   mpStatus,
   mpRoomCode,
+  mpRoomTitle,
+  mpIsPublic,
   mpPeers,
   mpLocalSlotIndex,
   mpChat,
   mpError,
   mpPlayerName,
   mpJoinCode,
+  lastRoom,
   onMpPlayerNameChange,
   onMpJoinCodeChange,
   onMpHostRoom,
   onMpJoinRoom,
   onMpLeaveRoom,
+  onMpSetVisibility,
+  onMpRejoinLast,
   onMpSendChat,
   onMpClientSlotUpdate,
 }) => {
   const [copiedNotice, setCopiedNotice] = useState(false);
+  const [copiedCodeNotice, setCopiedCodeNotice] = useState(false);
   const [chatDraft, setChatDraft] = useState('');
-  const [menuView, setMenuView] = useState<'home' | 'skirmish' | 'multiplayer' | 'houses'>(() =>
-    mpRole !== 'offline' || mpJoinCode.trim().length >= 4 ? 'multiplayer' : 'home',
+  const [menuView, setMenuView] = useState<
+    'home' | 'skirmish' | 'multiplayer' | 'lobbyBrowser' | 'houses'
+  >(() =>
+    mpRole !== 'offline'
+      ? 'multiplayer'
+      : mpJoinCode.trim().length >= 4
+        ? 'lobbyBrowser'
+        : 'home',
   );
+  const prevMpRoleRef = useRef<MpRole>(mpRole);
   useEffect(() => {
     if (mpRole !== 'offline') {
       setMenuView('multiplayer');
+    } else if (prevMpRoleRef.current !== 'offline') {
+      setMenuView((v) => (v === 'multiplayer' ? 'lobbyBrowser' : v));
     }
+    prevMpRoleRef.current = mpRole;
   }, [mpRole]);
   const isMpClient = mpRole === 'client';
   const isMpHost = mpRole === 'host';
@@ -454,6 +482,14 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
     }
     setCopiedNotice(true);
     window.setTimeout(() => setCopiedNotice(false), 2000);
+  };
+
+  const handleCopyCode = () => {
+    if (mpRoomCode && navigator.clipboard && navigator.clipboard.writeText) {
+      void navigator.clipboard.writeText(mpRoomCode).catch(() => {});
+    }
+    setCopiedCodeNotice(true);
+    window.setTimeout(() => setCopiedCodeNotice(false), 2000);
   };
 
   const handleChatSubmit = (e: React.FormEvent) => {
@@ -678,10 +714,12 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                 />
               </button>
 
-              {/* 2. MULTIPLAYER (WEBRTC P2P ONLINE ROOMS) */}
+              {/* 2. MULTIPLAYER (WEBRTC P2P ONLINE LOBBY & ROOMS) */}
               <button
                 type="button"
-                onClick={() => setMenuView('multiplayer')}
+                onClick={() =>
+                  setMenuView(mpRole === 'offline' ? 'lobbyBrowser' : 'multiplayer')
+                }
                 className="group relative w-full text-left px-4 py-3.5 rounded-lg bg-gradient-to-r from-[#282114]/95 via-[#201A11]/95 to-[#17130D]/92 hover:from-[#362C1B] hover:via-[#2B2216] hover:to-[#201A11] border-2 border-[#C89B49]/90 hover:border-[#F3DFAC] shadow-[0_6px_20px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(232,200,122,0.25)] transition-all active:scale-[0.99] flex items-center gap-3.5">
                 <span className="w-11 h-11 rounded-lg bg-gradient-to-b from-[#7A541C] to-[#4E3410] border border-[#E6C272]/85 flex items-center justify-center shrink-0 shadow-inner group-hover:scale-105 transition-transform">
                   <Globe size={22} className="text-[#FFF3D1]" />
@@ -694,11 +732,11 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                       MULTIPLAYER
                     </span>
                     <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-[#3B2A14] border border-[#C89B49]/80 text-[#E8C87A]">
-                      Online P2P
+                      Online Lobby
                     </span>
                   </div>
                   <div className="text-[11px] text-[#D4C3A6] truncate">
-                    Host or Join Friends via Room Code &amp; Invite Link
+                    Browse open realms or raise your own banner
                   </div>
                 </div>
                 <ChevronRight
@@ -1036,8 +1074,37 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
   }
 
   // ============================================================================
+  // VIEW 2B: PUBLIC MULTIPLAYER LOBBY BROWSER
+  // ============================================================================
+  if (menuView === 'lobbyBrowser') {
+    return (
+      <LobbyBrowserView
+        mpStatus={mpStatus}
+        mpPlayerName={mpPlayerName}
+        mpJoinCode={mpJoinCode}
+        mpError={mpError}
+        lastRoom={lastRoom}
+        highlightCode={mpJoinCode.trim().length >= 4 ? mpJoinCode.trim() : undefined}
+        onBackHome={() => setMenuView('home')}
+        onMpPlayerNameChange={onMpPlayerNameChange}
+        onMpJoinCodeChange={onMpJoinCodeChange}
+        onMpHostRoom={onMpHostRoom}
+        onMpJoinRoom={onMpJoinRoom}
+        onMpRejoinLast={onMpRejoinLast}
+      />
+    );
+  }
+
+  // ============================================================================
   // VIEW 3: AOE2 SKIRMISH & MULTIPLAYER STAGING ROOM
   // ============================================================================
+  const guestHumanSlots = slots.filter((s, idx) => idx > 0 && s.isHuman);
+  const readyGuestCount = guestHumanSlots.filter((s) => Boolean(s.isReady)).length;
+  const allGuestsReady = guestHumanSlots.every((s) => Boolean(s.isReady));
+  const hostWaitingForReady =
+    isMpHost && guestHumanSlots.length > 0 && !allGuestsReady;
+  const myReadyState = Boolean(slots[mpLocalSlotIndex]?.isReady);
+
   return (
     <div
       role="dialog"
@@ -1077,27 +1144,44 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              {isMpClient && (
+                <button
+                  type="button"
+                  onClick={() => onMpClientSlotUpdate({ready: !myReadyState})}
+                  className={`min-h-[44px] sm:min-h-[48px] px-4 py-2 rounded-lg font-black text-xs sm:text-sm tracking-wide transition-colors flex items-center justify-center gap-1.5 shadow-lg border ${
+                    myReadyState
+                      ? 'bg-[#222B18] hover:bg-[#2E3A20] border-[#84CC16] text-[#D9F99D]'
+                      : 'bg-gradient-to-b from-[#9E2B1E] to-[#741C13] hover:from-[#B53526] hover:to-[#8A2318] border-[#E6C272] text-[#FFF6DC]'
+                  }`}>
+                  <Check size={16} />
+                  {myReadyState ? '✔ Ready (Cancel)' : "I'm Ready"}
+                </button>
+              )}
               <button
                 onClick={onStartMatch}
-                disabled={!formatInfo.isValid || isMpClient}
+                disabled={!formatInfo.isValid || isMpClient || hostWaitingForReady}
                 autoFocus
                 data-testid="start-button"
                 title={
                   isMpClient
                     ? 'Waiting for Host to start the match'
-                    : formatInfo.invalidReason ?? formatInfo.playButtonLabel
+                    : hostWaitingForReady
+                      ? `Waiting for all players to ready (${readyGuestCount}/${guestHumanSlots.length})`
+                      : formatInfo.invalidReason ?? formatInfo.playButtonLabel
                 }
                 className={`min-h-[44px] sm:min-h-[48px] px-4 py-2 rounded-lg font-black text-xs sm:text-sm tracking-wide transition-colors flex items-center justify-center gap-1.5 shadow-lg ${
-                  formatInfo.isValid && !isMpClient
+                  formatInfo.isValid && !isMpClient && !hostWaitingForReady
                     ? 'bg-gradient-to-b from-[#9E2B1E] to-[#741C13] hover:from-[#B53526] hover:to-[#8A2318] border border-[#E6C272] text-[#FFF6DC]'
-                    : 'bg-[#362B20] text-[#D4C3A6] cursor-not-allowed'
+                    : 'bg-[#362B20] border border-[#634F3A] text-[#D4C3A6] cursor-not-allowed'
                 }`}>
                 <Play size={16} />
                 {isMpClient
                   ? 'Waiting for Host...'
-                  : isMpHost
-                    ? `Launch Online (${formatInfo.formatLabel})`
-                    : formatInfo.playButtonLabel}
+                  : hostWaitingForReady
+                    ? `Waiting for Ready (${readyGuestCount}/${guestHumanSlots.length})`
+                    : isMpHost
+                      ? `Launch Online (${formatInfo.formatLabel})`
+                      : formatInfo.playButtonLabel}
               </button>
               {savedMatch && (
                 <button
@@ -1144,133 +1228,154 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
             </div>
           )}
 
-          {/* ONLINE MULTIPLAYER (WEBRTC P2P — ZERO SERVER NEEDED) */}
-          <div className="w-full flex flex-col gap-2 bg-[#1B150F]/90 border border-[#B48A3E]/70 rounded-lg p-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-[#E8C87A] font-black">
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      mpStatus === 'hosting' || mpStatus === 'connected'
-                        ? 'bg-emerald-400 animate-pulse'
-                        : mpStatus === 'connecting'
-                          ? 'bg-amber-400 animate-pulse'
-                          : mpStatus === 'error'
-                            ? 'bg-rose-500'
-                            : 'bg-slate-500'
-                    }`}
-                  />
-                  Online Multiplayer (P2P)
-                </span>
-                {mpRole !== 'offline' && mpRoomCode && (
-                  <span className="px-2 py-0.5 rounded bg-[#241C14] border border-[#EAB308]/70 text-[#FDE047] font-mono text-xs font-black tracking-widest">
-                    ROOM: {mpRoomCode}
+          {/* ONLINE MULTIPLAYER PANEL (shown in Multiplayer Staging view only) */}
+          {menuView === 'multiplayer' && (
+            <div className="w-full flex flex-col gap-2 bg-[#1B150F]/90 border border-[#B48A3E]/70 rounded-lg p-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-[#E8C87A] font-black">
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        mpStatus === 'hosting' || mpStatus === 'connected'
+                          ? 'bg-[#84CC16] animate-pulse'
+                          : mpStatus === 'connecting' || mpStatus === 'reconnecting'
+                            ? 'bg-amber-400 animate-pulse'
+                            : mpStatus === 'error'
+                              ? 'bg-rose-500'
+                              : 'bg-[#84735D]'
+                      }`}
+                    />
+                    Online Multiplayer (P2P)
                   </span>
-                )}
-                {mpRole !== 'offline' && (
-                  <span className="text-[10px] text-[#D4C3A6] font-semibold">
-                    {mpPeers.length} Human{mpPeers.length === 1 ? '' : 's'} Connected
-                  </span>
+                  {mpRole !== 'offline' && mpRoomTitle && (
+                    <span className="text-xs font-black text-[#F5E6C8]">
+                      {mpRoomTitle}
+                    </span>
+                  )}
+                  {mpRole !== 'offline' && mpRoomCode && (
+                    <span className="px-2 py-0.5 rounded bg-[#241C14] border border-[#EAB308]/70 text-[#FDE047] font-mono text-xs font-black tracking-widest">
+                      ROOM: {mpRoomCode}
+                    </span>
+                  )}
+                  {mpRole !== 'offline' &&
+                    (isMpHost ? (
+                      <button
+                        type="button"
+                        onClick={() => onMpSetVisibility(!mpIsPublic)}
+                        title="Toggle Public Lobby Listing"
+                        className={`px-2 py-0.5 rounded border text-[10px] font-bold inline-flex items-center gap-1 transition-colors ${
+                          mpIsPublic
+                            ? 'bg-[#222B18] hover:bg-[#2E3A20] border-[#65A30D]/70 text-[#D9F99D]'
+                            : 'bg-[#2E2318] hover:bg-[#3A2B1D] border-[#B48A3E]/70 text-[#FDE68A]'
+                        }`}>
+                        {mpIsPublic ? <Globe size={11} /> : <Lock size={11} />}
+                        {mpIsPublic ? 'Public Lobby' : 'Private'}
+                      </button>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded border border-[#634F3A] bg-[#241C14] text-[10px] font-bold text-[#EAE0CC] inline-flex items-center gap-1">
+                        {mpIsPublic ? <Globe size={11} /> : <Lock size={11} />}
+                        {mpIsPublic ? 'Public Lobby' : 'Private'}
+                      </span>
+                    ))}
+                  {mpRole !== 'offline' && (
+                    <span className="text-[10px] text-[#D4C3A6] font-semibold">
+                      {mpPeers.length} Human{mpPeers.length === 1 ? '' : 's'} Connected
+                    </span>
+                  )}
+                </div>
+
+                {mpRole === 'offline' ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setMenuView('lobbyBrowser')}
+                      className="min-h-[34px] px-3 py-1 rounded-lg bg-[#2E2318] hover:bg-[#3F3122] border border-[#C89B49] text-[#FDE68A] text-xs font-bold inline-flex items-center gap-1.5">
+                      <Users size={13} />
+                      Back to Lobby Browser
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onMpHostRoom({
+                          title: `${mpPlayerName.trim() || 'Commander'}'s Realm`,
+                          isPublic: true,
+                        })
+                      }
+                      disabled={mpStatus === 'connecting'}
+                      className="min-h-[34px] px-3 py-1 rounded-lg bg-[#3A2916] hover:bg-[#4C361D] border border-[#C89B49] text-[#F3DFAC] text-xs font-black transition-colors">
+                      {mpStatus === 'connecting' ? 'Opening...' : 'Host Online Room'}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {mpRoomCode && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleCopyCode}
+                          className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#2E2318] hover:bg-[#3F3122] border border-[#C89B49]/80 text-[#FDE047] text-xs font-bold inline-flex items-center gap-1 transition-colors">
+                          <Copy size={12} />
+                          {copiedCodeNotice ? 'Code Copied!' : 'Copy Room Code'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleCopyInvite}
+                          className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#B48A3E] hover:bg-[#CA9A45] text-[#1A120A] text-xs font-black transition-colors">
+                          {copiedNotice ? 'Copied!' : 'Copy Invite Link'}
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={onMpLeaveRoom}
+                      className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#2D1619] hover:bg-red-900/70 border border-red-600/70 text-red-200 text-xs font-bold transition-colors">
+                      {isMpHost ? 'Close Room' : 'Leave Room'}
+                    </button>
+                  </div>
                 )}
               </div>
 
-              {mpRole === 'offline' ? (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <input
-                    type="text"
-                    value={mpPlayerName}
-                    onChange={(e) => onMpPlayerNameChange(e.target.value)}
-                    placeholder="Your Name"
-                    maxLength={18}
-                    aria-label="Player Display Name"
-                    className="w-28 sm:w-32 min-h-[34px] rounded bg-[#241C14] border border-[#634F3A] text-[#F5E6C8] text-xs font-semibold px-2 focus:outline-none focus:border-[#E6C272]"
-                  />
-                  <button
-                    type="button"
-                    onClick={onMpHostRoom}
-                    disabled={mpStatus === 'connecting'}
-                    className="min-h-[34px] px-3 py-1 rounded-lg bg-[#3A2916] hover:bg-[#4C361D] border border-[#C89B49] text-[#F3DFAC] text-xs font-black transition-colors">
-                    {mpStatus === 'connecting' ? 'Opening...' : 'Host Online Room'}
-                  </button>
-                  <div className="flex items-center gap-1">
+              {mpError && (
+                <div className="text-[11px] font-bold text-rose-300 bg-rose-950/60 border border-rose-500/50 rounded px-2.5 py-1">
+                  {mpError}
+                </div>
+              )}
+
+              {mpRole !== 'offline' && (
+                <div className="flex flex-col gap-1.5 pt-1 border-t border-[#4D3D2D]/60">
+                  <div className="max-h-20 overflow-y-auto flex flex-col gap-0.5 text-[11px] bg-[#130E0A] rounded px-2 py-1 border border-[#3A2E22]">
+                    {mpChat.length === 0 ? (
+                      <span className="text-[#84735D] italic">Lobby chat ready — say hello!</span>
+                    ) : (
+                      mpChat.slice(-6).map((c) => (
+                        <div key={c.id} className="leading-snug">
+                          <span className="font-bold" style={{color: c.color}}>
+                            {c.sender}:
+                          </span>{' '}
+                          <span className="text-[#EAE0CC]">{c.text}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <form onSubmit={handleChatSubmit} className="flex items-center gap-1.5">
                     <input
                       type="text"
-                      value={mpJoinCode}
-                      onChange={(e) => onMpJoinCodeChange(e.target.value.toUpperCase())}
-                      placeholder="Room Code"
-                      maxLength={8}
-                      aria-label="Room Code to Join"
-                      className="w-24 sm:w-28 min-h-[34px] rounded bg-[#241C14] border border-[#B48A3E]/70 text-[#FDE047] font-mono uppercase text-xs font-bold px-2 focus:outline-none focus:border-[#FDE047]"
+                      value={chatDraft}
+                      onChange={(e) => setChatDraft(e.target.value)}
+                      placeholder="Type a message to the lobby..."
+                      maxLength={180}
+                      className="flex-1 min-h-[30px] rounded bg-[#241C14] border border-[#4D3D2D] text-[#F5E6C8] text-xs px-2 focus:outline-none focus:border-[#E6C272]"
                     />
                     <button
-                      type="button"
-                      onClick={onMpJoinRoom}
-                      disabled={mpStatus === 'connecting' || mpJoinCode.trim().length < 4}
-                      className="min-h-[34px] px-3 py-1 rounded-lg bg-[#B48A3E] hover:bg-[#CA9A45] disabled:bg-[#362B20] disabled:text-[#A6947A] text-[#1A120A] text-xs font-black transition-colors">
-                      Join
+                      type="submit"
+                      className="min-h-[30px] px-3 rounded bg-[#2E2318] hover:bg-[#3F3122] border border-[#B48A3E]/60 text-[#FDE68A] text-xs font-bold">
+                      Send
                     </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {isMpHost && (
-                    <button
-                      type="button"
-                      onClick={handleCopyInvite}
-                      className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#B48A3E] hover:bg-[#CA9A45] text-[#1A120A] text-xs font-black transition-colors">
-                      {copiedNotice ? 'Copied!' : 'Copy Invite Link'}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={onMpLeaveRoom}
-                    className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#2D1619] hover:bg-red-900/70 border border-red-600/70 text-red-200 text-xs font-bold transition-colors">
-                    {isMpHost ? 'Close Room' : 'Leave Room'}
-                  </button>
+                  </form>
                 </div>
               )}
             </div>
-
-            {mpError && (
-              <div className="text-[11px] font-bold text-rose-300 bg-rose-950/60 border border-rose-500/50 rounded px-2.5 py-1">
-                {mpError}
-              </div>
-            )}
-
-            {mpRole !== 'offline' && (
-              <div className="flex flex-col gap-1.5 pt-1 border-t border-[#4D3D2D]/60">
-                <div className="max-h-20 overflow-y-auto flex flex-col gap-0.5 text-[11px] bg-[#130E0A] rounded px-2 py-1 border border-[#3A2E22]">
-                  {mpChat.length === 0 ? (
-                    <span className="text-[#84735D] italic">Lobby chat ready — say hello!</span>
-                  ) : (
-                    mpChat.slice(-6).map((c) => (
-                      <div key={c.id} className="leading-snug">
-                        <span className="font-bold" style={{color: c.color}}>
-                          {c.sender}:
-                        </span>{' '}
-                        <span className="text-[#EAE0CC]">{c.text}</span>
-                      </div>
-                    ))
-                  )}
-                </div>
-                <form onSubmit={handleChatSubmit} className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    value={chatDraft}
-                    onChange={(e) => setChatDraft(e.target.value)}
-                    placeholder="Type a message to the lobby..."
-                    maxLength={180}
-                    className="flex-1 min-h-[30px] rounded bg-[#241C14] border border-[#4D3D2D] text-[#F5E6C8] text-xs px-2 focus:outline-none focus:border-[#E6C272]"
-                  />
-                  <button
-                    type="submit"
-                    className="min-h-[30px] px-3 rounded bg-[#2E2318] hover:bg-[#3F3122] border border-[#B48A3E]/60 text-[#FDE68A] text-xs font-bold">
-                    Send
-                  </button>
-                </form>
-              </div>
-            )}
-          </div>
+          )}
 
           {/* MULTI-FACTION SLOTS TABLE (2 TO 6 SLOTS) + QUICK FORMAT PRESETS */}
           <div className="w-full flex flex-col gap-2 bg-[#1B150F]/80 border border-[#B48A3E]/50 rounded-lg p-2.5">
@@ -1408,17 +1513,26 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                       ))}
                     </select>
 
-                    {/* AI Difficulty (or Human badge) */}
+                    {/* AI Difficulty (or Human Ready/Role badge) */}
                     {slot.isHuman ? (
-                      <div className="min-w-[88px] min-h-[34px] rounded bg-[#1B150F]/70 border border-[#B48A3E]/55 text-[#E8C87A] text-[10px] font-bold px-2 flex items-center justify-center uppercase tracking-wider">
-                        {mpRole === 'offline'
-                          ? 'Commander'
-                          : idx === 0
-                            ? 'Host'
-                            : isMySlot
-                              ? 'You'
-                              : 'Human'}
-                      </div>
+                      mpRole === 'offline' ? (
+                        <div className="min-w-[88px] min-h-[34px] rounded bg-[#1B150F]/70 border border-[#B48A3E]/55 text-[#E8C87A] text-[10px] font-bold px-2 flex items-center justify-center uppercase tracking-wider">
+                          Commander
+                        </div>
+                      ) : idx === 0 ? (
+                        <div className="min-w-[88px] min-h-[34px] rounded bg-[#1B150F]/70 border border-[#B48A3E]/55 text-[#E8C87A] text-[10px] font-bold px-2 flex items-center justify-center uppercase tracking-wider">
+                          Host
+                        </div>
+                      ) : (
+                        <div
+                          className={`min-w-[92px] min-h-[34px] rounded border text-[10px] font-bold px-2 flex items-center justify-center uppercase tracking-wider ${
+                            slot.isReady
+                              ? 'bg-[#222B18] border-[#84CC16] text-[#D9F99D]'
+                              : 'bg-[#241C14] border-[#84735D] text-[#EAE0CC]'
+                          }`}>
+                          {slot.isReady ? '✔ Ready' : 'Not Ready'}
+                        </div>
+                      )
                     ) : (
                       <select
                         aria-label={`Slot ${idx + 1} AI Difficulty`}
@@ -1568,11 +1682,12 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                       <button
                         key={mid}
                         onClick={() => onUpdateSettings({mapType: mid})}
-                        className={`min-h-[36px] px-1.5 py-1 rounded-lg border text-center flex flex-col items-center justify-center transition-colors ${
+                        className={`min-h-[54px] px-1.5 py-1 rounded-lg border text-center flex flex-col items-center justify-center gap-0.5 transition-colors ${
                           active
                             ? 'bg-[#B48A3E]/30 border-[#FDE68A] text-[#FEF3C7]'
                             : 'bg-[#241C14] border-[#4D3D2D] text-[#D4C3A6] hover:border-[#B48A3E]'
                         }`}>
+                        <MapThumbnail mapType={mid} width={54} />
                         <span className="text-[10px] font-bold leading-tight truncate w-full">
                           {mDef.shortName}
                         </span>
@@ -1583,8 +1698,15 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                     );
                   })}
                 </div>
-                <div className="text-[10px] text-[#D4C3A6] bg-[#241C14] border border-[#4D3D2D]/70 rounded px-2 py-1">
-                  {MAP_DEFS[settings.mapType].description}
+                <div className="text-[10px] text-[#D4C3A6] bg-[#241C14] border border-[#4D3D2D]/70 rounded p-2 flex items-center gap-2.5">
+                  <MapThumbnail
+                    mapType={settings.mapType}
+                    width={164}
+                    className="hidden sm:block"
+                  />
+                  <div className="min-w-0 flex-1 leading-snug">
+                    {MAP_DEFS[settings.mapType].description}
+                  </div>
                 </div>
               </div>
 

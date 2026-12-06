@@ -655,6 +655,11 @@ class GameAudio {
   private sfxMaster: GainNode | null = null;
   private muted = false; // SFX muted
   private volume = 0.6; // master volume, 0..1
+  private ambRunning = false;
+  private ambNodes: Array<{stop?: () => void; disconnect?: () => void}> = [];
+  private ambWaterGain: GainNode | null = null;
+  private ambWaterMix = 0;
+  private ambBirdTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -1292,6 +1297,193 @@ class GameAudio {
     const v = this.vary();
     this.blip(b, b.now, { type: 'sine', freq: 120 * v, freqTo: 40 * v, dur: 0.15, gain: 0.2 });
     this.noiseBurst(b, b.now, { dur: 0.08, gain: 0.15, from: 4000 * v, to: 1000 * v });
+  }
+
+  // --- Ambient world soundscape (wind, shore waves, birds & gulls) ----------
+
+  startAmbience() {
+    if (this.ambRunning) return;
+    const ctx = this.ensure();
+    const out = this.sfxMaster;
+    if (!ctx || !out) return;
+
+    this.ambRunning = true;
+    const now = ctx.currentTime;
+
+    // Shared 2-second looping white noise buffer
+    const len = Math.max(1, Math.floor(ctx.sampleRate * 2));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+
+    // 1. Soft highland wind with 0.07 Hz swell LFO
+    const windSrc = ctx.createBufferSource();
+    windSrc.buffer = buf;
+    windSrc.loop = true;
+    const windFilter = ctx.createBiquadFilter();
+    windFilter.type = 'lowpass';
+    windFilter.frequency.setValueAtTime(420, now);
+    const windGain = ctx.createGain();
+    windGain.gain.setValueAtTime(0.03, now);
+    const windLfo = ctx.createOscillator();
+    windLfo.frequency.setValueAtTime(0.07, now);
+    const windLfoGain = ctx.createGain();
+    windLfoGain.gain.setValueAtTime(0.015, now);
+
+    windLfo.connect(windLfoGain);
+    windLfoGain.connect(windGain.gain);
+    windSrc.connect(windFilter);
+    windFilter.connect(windGain);
+    windGain.connect(out);
+    windSrc.start(now);
+    windLfo.start(now);
+
+    // 2. Coastal waves & river surf with 0.22 Hz swell LFO (fades in near water)
+    const waterSrc = ctx.createBufferSource();
+    waterSrc.buffer = buf;
+    waterSrc.loop = true;
+    const waterFilter = ctx.createBiquadFilter();
+    waterFilter.type = 'bandpass';
+    waterFilter.frequency.setValueAtTime(850, now);
+    waterFilter.Q.setValueAtTime(0.8, now);
+    const waterSwell = ctx.createGain();
+    waterSwell.gain.setValueAtTime(0.75, now);
+    const waterLfo = ctx.createOscillator();
+    waterLfo.frequency.setValueAtTime(0.22, now);
+    const waterLfoGain = ctx.createGain();
+    waterLfoGain.gain.setValueAtTime(0.25, now);
+    const waterOut = ctx.createGain();
+    waterOut.gain.setValueAtTime(this.ambWaterMix * 0.03, now);
+    this.ambWaterGain = waterOut;
+
+    waterLfo.connect(waterLfoGain);
+    waterLfoGain.connect(waterSwell.gain);
+    waterSrc.connect(waterFilter);
+    waterFilter.connect(waterSwell);
+    waterSwell.connect(waterOut);
+    waterOut.connect(out);
+    waterSrc.start(now + 0.37);
+    waterLfo.start(now);
+
+    this.ambNodes = [
+      windSrc,
+      windFilter,
+      windGain,
+      windLfo,
+      windLfoGain,
+      waterSrc,
+      waterFilter,
+      waterSwell,
+      waterLfo,
+      waterLfoGain,
+      waterOut,
+    ];
+
+    this.scheduleNextBirdCall();
+  }
+
+  stopAmbience() {
+    this.ambRunning = false;
+    if (this.ambBirdTimer !== null) {
+      clearTimeout(this.ambBirdTimer);
+      this.ambBirdTimer = null;
+    }
+    this.ambWaterGain = null;
+    for (const n of this.ambNodes) {
+      try {
+        n.stop?.();
+      } catch {
+        // Ignore already-stopped AudioNode
+      }
+      try {
+        n.disconnect?.();
+      } catch {
+        // Ignore disconnect errors
+      }
+    }
+    this.ambNodes = [];
+  }
+
+  setAmbientWater(mix: number) {
+    const clamped = Number.isFinite(mix) ? Math.max(0, Math.min(1, mix)) : 0;
+    this.ambWaterMix = clamped;
+    if (this.ambWaterGain && this.ctx && Number.isFinite(this.ctx.currentTime)) {
+      this.ambWaterGain.gain.setTargetAtTime(
+        clamped * 0.03,
+        this.ctx.currentTime,
+        0.8,
+      );
+    }
+  }
+
+  private scheduleNextBirdCall() {
+    if (!this.ambRunning) return;
+    const delayMs = 5000 + Math.random() * 9000;
+    this.ambBirdTimer = setTimeout(() => {
+      this.ambBirdTimer = null;
+      if (!this.ambRunning) return;
+      this.playAmbientBirdCall();
+      this.scheduleNextBirdCall();
+    }, delayMs);
+  }
+
+  private playAmbientBirdCall() {
+    const ctx = this.ctx;
+    const out = this.sfxMaster;
+    if (!ctx || !out || this.muted || ctx.state !== 'running') return;
+    const t0 = ctx.currentTime + 0.02;
+
+    if (this.ambWaterMix > 0.35 && Math.random() < 0.3) {
+      // Distant coastal gull cry
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(950, t0);
+      osc.frequency.exponentialRampToValueAtTime(620, t0 + 0.35);
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1800, t0);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.012, t0 + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
+
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(out);
+      osc.start(t0);
+      osc.stop(t0 + 0.37);
+      return;
+    }
+
+    // 2 to 4 gentle woodland birdsong chirps (2.2–4.2 kHz)
+    const count = 2 + Math.floor(Math.random() * 3);
+    let cursor = t0;
+    for (let i = 0; i < count; i++) {
+      const dur = 0.06 + Math.random() * 0.06;
+      const f0 = 2200 + Math.random() * 1400;
+      const f1 = Math.max(2200, Math.min(4200, f0 * (Math.random() < 0.5 ? 1.28 : 0.78)));
+
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f0, cursor);
+      osc.frequency.exponentialRampToValueAtTime(f1, cursor + dur);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, cursor);
+      g.gain.exponentialRampToValueAtTime(0.018, cursor + dur * 0.25);
+      g.gain.exponentialRampToValueAtTime(0.0001, cursor + dur);
+
+      osc.connect(g);
+      g.connect(out);
+      osc.start(cursor);
+      osc.stop(cursor + dur + 0.01);
+
+      cursor += dur + 0.05 + Math.random() * 0.07;
+    }
   }
 }
 

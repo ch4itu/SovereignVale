@@ -143,6 +143,7 @@ import {
   applyWorldSyncSnapshot,
   decodeUint8Rle,
   executeMultiplayerCommand,
+  getLastRoom,
   getRoomCodeFromUrl,
   interpolateClientWorld,
   MpChatEntry,
@@ -627,6 +628,12 @@ export default function App() {
   mpRoleRef.current = mpRole;
   const [mpStatus, setMpStatus] = useState<MpConnectionStatus>('idle');
   const [mpRoomCode, setMpRoomCode] = useState('');
+  const [mpRoomTitle, setMpRoomTitle] = useState('');
+  const [mpIsPublic, setMpIsPublic] = useState(true);
+  const [mpReconnectAttempt, setMpReconnectAttempt] = useState(0);
+  const [lastRoom, setLastRoomState] = useState<{code: string; ts: number} | null>(
+    () => getLastRoom(),
+  );
   const [mpPeers, setMpPeers] = useState<MpPeerInfo[]>([]);
   const [mpLocalSlotIndex, setMpLocalSlotIndex] = useState(0);
   const [mpChat, setMpChat] = useState<MpChatEntry[]>([]);
@@ -784,10 +791,24 @@ export default function App() {
         setMpPeers(peers);
         setMpLocalSlotIndex(localSlotIdx);
         setMpError(err);
+        const cur = mpManagerRef.current;
+        if (cur) {
+          setMpRoomTitle(cur.roomTitle);
+          setMpIsPublic(cur.isPublic);
+          setMpReconnectAttempt(cur.reconnectAttempt);
+        }
+        if (status === 'idle' || status === 'connected') {
+          setLastRoomState(getLastRoom());
+        }
       },
       onLobbySettingsReceived: (nextSettings) => {
         setMatchSettings(nextSettings);
         setSpeedMult(nextSettings.gameSpeed);
+        const cur = mpManagerRef.current;
+        if (cur) {
+          setMpRoomTitle(cur.roomTitle);
+          setMpIsPublic(cur.isPublic);
+        }
       },
       onChatReceived: (entries) => {
         setMpChat(entries);
@@ -874,8 +895,21 @@ export default function App() {
       onHostSettingsMutate: (mutator) => {
         setMatchSettings((prev) => mutator(prev));
       },
+      onHostClientRejoined: (peerId) => {
+        const w = worldRef.current;
+        if (w && gameStateRef.current.status === 'PLAYING') {
+          mgr.sendMatchStartTo(
+            peerId,
+            w,
+            matchSettingsRef.current,
+            speedMultRef.current as GameSpeedPreset,
+            isSimPausedRef.current,
+          );
+        }
+      },
       onDisconnected: (reason) => {
         setMpError(reason);
+        setLastRoomState(getLastRoom());
         if (gameStateRef.current.status === 'PLAYING') {
           setIsGameMenuOpen(false);
           setGameState((prev) => ({...prev, status: 'START'}));
@@ -883,6 +917,11 @@ export default function App() {
       },
     });
     mpManagerRef.current = mgr;
+    (window as unknown as {__svMp?: MultiplayerManager}).__svMp = mgr;
+    const onPageHide = () => {
+      mgr.leave(mgr.role === 'host');
+    };
+    window.addEventListener('pagehide', onPageHide);
     // Host background-tab keepalive: keeps multiplayer simulation & WebRTC sync alive even if Host briefly alt-tabs
     const bgInterval = window.setInterval(() => {
       if (
@@ -905,8 +944,10 @@ export default function App() {
       }
     }, 100);
     return () => {
+      window.removeEventListener('pagehide', onPageHide);
       window.clearInterval(bgInterval);
-      mgr.leave(true);
+      delete (window as unknown as {__svMp?: MultiplayerManager}).__svMp;
+      mgr.leave(mgr.role === 'host');
     };
   }, []);
 
@@ -1002,6 +1043,20 @@ export default function App() {
 
   const gameStateRef = useRef(gameState);
   gameStateRef.current = gameState;
+
+  useEffect(() => {
+    if (gameState.status === 'PLAYING') {
+      gameAudio.startAmbience();
+    } else {
+      gameAudio.stopAmbience();
+    }
+  }, [gameState.status]);
+
+  useEffect(() => {
+    return () => {
+      gameAudio.stopAmbience();
+    };
+  }, []);
 
   useEffect(() => {
     if (gameState.level !== prevLevelRef.current) {
@@ -2861,6 +2916,25 @@ export default function App() {
       ) {
         setGameState((prev) => ({...prev, score, level: eraLevel}));
       }
+
+      // Sample water coverage around camera center for ambient coastal soundscape
+      const centerGrid = worldToGrid(w.camera.x, w.camera.y);
+      const cgx = Math.max(0, Math.min(w.mapWidth - 1, Math.round(centerGrid.gx)));
+      const cgy = Math.max(0, Math.min(w.mapHeight - 1, Math.round(centerGrid.gy)));
+      let waterCells = 0;
+      let totalCells = 0;
+      for (let dy = -3; dy <= 3; dy++) {
+        const ny = cgy + dy;
+        if (ny < 0 || ny >= w.mapHeight) continue;
+        const rowOff = ny * w.mapWidth;
+        for (let dx = -3; dx <= 3; dx++) {
+          const nx = cgx + dx;
+          if (nx < 0 || nx >= w.mapWidth) continue;
+          totalCells++;
+          if (w.terrain[rowOff + nx] >= 3) waterCells++;
+        }
+      }
+      gameAudio.setAmbientWater(totalCells > 0 ? waterCells / totalCells : 0);
     }
   };
 
@@ -4340,6 +4414,39 @@ export default function App() {
         </div>
       )}
 
+      {/* CLIENT RECONNECT OVERLAY */}
+      {gameState.status === 'PLAYING' &&
+        mpRole === 'client' &&
+        mpStatus === 'reconnecting' && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Reconnecting to Host"
+            className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+            <div className="w-full max-w-sm bg-gradient-to-b from-[#1A1511] to-[#130F0B] border-2 border-[#C89B49] rounded-xl p-5 shadow-2xl flex flex-col items-center text-center gap-3">
+              <div className="w-10 h-10 rounded-full border-2 border-[#E6C272] border-t-transparent animate-spin" />
+              <h2
+                className="text-lg font-black text-[#FDE047] tracking-wider"
+                style={{fontFamily: THEME.fontDisplay}}>
+                Connection to the Host lost
+              </h2>
+              <p className="text-xs text-[#EAE0CC]">
+                Reconnecting… attempt {Math.max(1, mpReconnectAttempt)}/10
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  mpManagerRef.current?.leave(true);
+                  setIsGameMenuOpen(false);
+                  setGameState((prev) => ({...prev, status: 'START'}));
+                }}
+                className="min-h-[38px] px-4 py-1.5 rounded-lg bg-gradient-to-b from-[#9E2B1E] to-[#741C13] hover:from-[#B53526] hover:to-[#8A2318] border border-[#E6C272] text-[#FFF6DC] text-xs font-black">
+                Return to Main Hall
+              </button>
+            </div>
+          </div>
+        )}
+
       {/* MULTI-FACTION PRE-GAME SKIRMISH SETUP LOBBY */}
       {gameState.status === 'START' && !autoStartPending && assetsReady && (
         <PreGameLobbyModal
@@ -4355,12 +4462,15 @@ export default function App() {
           mpRole={mpRole}
           mpStatus={mpStatus}
           mpRoomCode={mpRoomCode}
+          mpRoomTitle={mpRoomTitle}
+          mpIsPublic={mpIsPublic}
           mpPeers={mpPeers}
           mpLocalSlotIndex={mpLocalSlotIndex}
           mpChat={mpChat}
           mpError={mpError}
           mpPlayerName={mpPlayerName}
           mpJoinCode={mpJoinCode}
+          lastRoom={lastRoom}
           onMpPlayerNameChange={(name) => {
             setMpPlayerName(name);
             try {
@@ -4370,17 +4480,27 @@ export default function App() {
             }
           }}
           onMpJoinCodeChange={setMpJoinCode}
-          onMpHostRoom={() => {
+          onMpHostRoom={(opts) => {
             void mpManagerRef.current?.hostRoom(
               mpPlayerName,
               matchSettingsRef.current,
+              opts,
             );
           }}
-          onMpJoinRoom={() => {
-            void mpManagerRef.current?.joinRoom(mpJoinCode, mpPlayerName);
+          onMpJoinRoom={(code) => {
+            void mpManagerRef.current?.joinRoom(code ?? mpJoinCode, mpPlayerName);
           }}
           onMpLeaveRoom={() => {
             mpManagerRef.current?.leave(true);
+          }}
+          onMpSetVisibility={(pub) => {
+            mpManagerRef.current?.setRoomVisibility(pub);
+          }}
+          onMpRejoinLast={() => {
+            const lr = getLastRoom();
+            if (lr) {
+              void mpManagerRef.current?.joinRoom(lr.code, mpPlayerName);
+            }
           }}
           onMpSendChat={(text) => {
             mpManagerRef.current?.sendChat(text, worldRef.current);
@@ -4475,6 +4595,9 @@ export default function App() {
           }}
           onOpenHowToPlay={() => setIsHowToPlayOpen(true)}
           onQuitToMenu={() => {
+            if (mpRoleRef.current !== 'offline') {
+              mpManagerRef.current?.leave(true);
+            }
             setIsGameMenuOpen(false);
             setIsHowToPlayOpen(false);
             setIsCheatConsoleOpen(false);

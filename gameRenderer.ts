@@ -1,3 +1,4 @@
+import {drawAmbientLife} from './ambientLife';
 import {
   ArchitectureSetId,
   BUILDING_DEFS,
@@ -1033,10 +1034,11 @@ export function renderWorld(
     drawOccludedPlayerSilhouettes(ctx, world, playerUnitsOnScreen, occluders, assets, pack);
   }
 
-  // 5. Radiant Lorekeeper Harmonic Rallying Beams, Projectiles, Particles, Map Flares & Floating Text
+  // 5. Radiant Lorekeeper Harmonic Rallying Beams, Projectiles, Particles, Ambient Sky Birds, Map Flares & Floating Text
   drawHarmonicBeams(ctx, world);
   drawProjectiles(ctx, world);
   drawParticles(ctx, world);
+  drawAmbientLife(ctx, world, minWx, maxWx, minWy, maxWy);
   drawMapFlares(ctx, world);
   drawFloatingTexts(ctx, world);
 
