@@ -323,40 +323,46 @@ function makeEmptyHudSnapshot(
 }
 
 function makeHudSnapshot(w: WorldState): HudSnapshot {
-  const pf = w.factions[getLocalFactionId(w)];
-  const pTeamKey = getTeamKey(w, getLocalFactionId(w));
-  const idleSettlers = w.units.filter(
-    (u) =>
-      u.faction === getLocalFactionId(w) &&
-      u.type === 'settler' &&
-      !u.dying &&
-      !u.garrisonedInId &&
-      u.order.type === 'idle',
-  ).length;
-  const militaryUnits = w.units.filter(
-    (u) =>
-      u.faction === getLocalFactionId(w) &&
-      !u.dying &&
-      !u.garrisonedInId &&
-      u.type !== 'settler' &&
+  const localFid = getLocalFactionId(w);
+  const pf = w.factions[localFid];
+  const pTeamKey = getTeamKey(w, localFid);
+  const selUnitSet = w.selectedUnitIds.length > 0 ? new Set(w.selectedUnitIds) : null;
+  let idleSettlers = 0;
+  let militaryCount = 0;
+  let idleMilitary = 0;
+  const selectedUnits: UnitEntity[] = [];
+  for (let i = 0; i < w.units.length; i++) {
+    const u = w.units[i];
+    if (u.dying) continue;
+    if (selUnitSet && selUnitSet.has(u.id)) {
+      selectedUnits.push(u);
+    }
+    if (u.faction !== localFid || u.garrisonedInId) continue;
+    if (u.type === 'settler') {
+      if (u.order.type === 'idle') idleSettlers++;
+    } else if (
       u.type !== 'highSovereign' &&
       !UNIT_DEFS[u.type].isNavalCivilian &&
-      !UNIT_DEFS[u.type].isLandCivilian,
-  );
-  const militaryCount = militaryUnits.length;
-  const idleMilitary = militaryUnits.filter((u) => u.order.type === 'idle').length;
-  const selectedUnits = w.selectedUnitIds
-    .map((id) => w.units.find((u) => u.id === id && !u.dying))
-    .filter((u): u is UnitEntity => Boolean(u));
-  const selectedBuildings = (
+      !UNIT_DEFS[u.type].isLandCivilian
+    ) {
+      militaryCount++;
+      if (u.order.type === 'idle') idleMilitary++;
+    }
+  }
+  const bldIds =
     w.selectedBuildingIds.length > 0
       ? w.selectedBuildingIds
       : w.selectedBuildingId
         ? [w.selectedBuildingId]
-        : []
-  )
-    .map((id) => w.buildings.find((b) => b.id === id))
-    .filter((b): b is BuildingEntity => Boolean(b));
+        : [];
+  const selBldSet = bldIds.length > 0 ? new Set(bldIds) : null;
+  const selectedBuildings: BuildingEntity[] = [];
+  if (selBldSet) {
+    for (let i = 0; i < w.buildings.length; i++) {
+      const b = w.buildings[i];
+      if (selBldSet.has(b.id)) selectedBuildings.push(b);
+    }
+  }
   const selectedBuilding = selectedBuildings[0] ?? null;
 
   const diplomacyRows: DiplomacyRow[] = w.factions.map((f) => ({
@@ -642,6 +648,9 @@ export default function App() {
   const mpSyncAccumRef = useRef(0);
   const mpSyncTickRef = useRef(0);
   const mpLastResCountRef = useRef(-1);
+  const lastMinimapRenderRef = useRef(0);
+  const mainCtxRef = useRef<CanvasRenderingContext2D | null>(null);
+  const mainCanvasElRef = useRef<HTMLCanvasElement | null>(null);
 
   const sendOrRunCmd = useCallback(
     (
@@ -2718,6 +2727,7 @@ export default function App() {
       }
       return;
     }
+    lastMinimapRenderRef.current = 0;
     jumpCameraToGrid(gx, gy);
   };
 
@@ -2770,19 +2780,17 @@ export default function App() {
     }
 
     // Host broadcasts authoritative world state snapshots (~10 Hz) to all connected WebRTC peers
+    // (Uses compact delta resource updates — zero 180KB periodic full-resource stalls!)
     if (mpRoleRef.current === 'host') {
       mpSyncAccumRef.current += dt;
       if (mpSyncAccumRef.current >= 0.1) {
         mpSyncAccumRef.current = 0;
         mpSyncTickRef.current++;
-        const resCountChanged = w.resources.length !== mpLastResCountRef.current;
-        const includeRes = resCountChanged || mpSyncTickRef.current % 5 === 0;
-        if (includeRes) mpLastResCountRef.current = w.resources.length;
         mpManagerRef.current?.broadcastWorldSnapshot(
           w,
           speedMultRef.current as GameSpeedPreset,
           isSimPausedRef.current,
-          includeRes,
+          false,
         );
       }
     }
@@ -2811,9 +2819,9 @@ export default function App() {
       return;
     }
 
-    // Throttled HUD & SDK score sync (~6 Hz)
+    // Throttled HUD & SDK score sync (4 Hz — immediate updates still fire on user actions)
     hudSyncTimerRef.current += dt;
-    if (hudSyncTimerRef.current >= 0.16) {
+    if (hudSyncTimerRef.current >= 0.25) {
       hudSyncTimerRef.current = 0;
       setHudSnap(makeHudSnapshot(w));
       const score = getFactionScore(w, getLocalFactionId(w)).total;
@@ -2827,13 +2835,13 @@ export default function App() {
     }
   };
 
-  const draw = (ctx: CanvasRenderingContext2D) => {
+  const draw = (ctx: CanvasRenderingContext2D, nowMs: number) => {
     const viewW = Math.max(1, canvasSizeRef.current.w);
     const viewH = Math.max(1, canvasSizeRef.current.h);
     const maxDpr =
       effectiveMobileUiRef.current || showTouchControlsRef.current || isMobileRef.current
-        ? 1.25
-        : 1.5;
+        ? 1.0
+        : 1.25;
     prepareCanvas(ctx, viewW, viewH, maxDpr);
     const w = worldRef.current;
     if (
@@ -2868,21 +2876,26 @@ export default function App() {
       selectionBoxRef.current,
     );
 
-    const mCtx = minimapRef.current?.getContext('2d');
-    if (mCtx && minimapRef.current) {
-      renderMinimap(
-        mCtx,
-        w,
-        minimapRef.current.width,
-        minimapRef.current.height,
-        viewW,
-        viewH,
-        spritePackRef.current,
-      );
+    // Throttle minimap redraws to ~12 Hz (every 85ms) to cut canvas overhead by 5x!
+    if (nowMs - lastMinimapRenderRef.current >= 85) {
+      const mCanvas = minimapRef.current;
+      const mCtx = mCanvas?.getContext('2d', {alpha: false});
+      if (mCtx && mCanvas) {
+        lastMinimapRenderRef.current = nowMs;
+        renderMinimap(
+          mCtx,
+          w,
+          mCanvas.width,
+          mCanvas.height,
+          viewW,
+          viewH,
+          spritePackRef.current,
+        );
+      }
     }
   };
 
-  // --- REF-CACHED GAME LOOP ---
+  // --- REF-CACHED GAME LOOP (Smooth VSync-aligned frame pacing — zero 0/2 sub-step judder!) ---
   const updateRef = useRef(update);
   const drawRef = useRef(draw);
   updateRef.current = update;
@@ -2890,6 +2903,7 @@ export default function App() {
 
   useEffect(() => {
     let raf = 0;
+    let lastTime = 0;
     const loop = (time: number) => {
       if (inputRef.current) {
         const cancelPressed = inputRef.current.actions.cancel;
@@ -2904,10 +2918,27 @@ export default function App() {
         lastCancelRef.current = cancelPressed;
       }
 
-      stepperRef.current?.(time, (dt) => updateRef.current(dt));
+      if (lastTime > 0) {
+        const rawDt = Math.min(0.05, Math.max(0.001, (time - lastTime) * 0.001));
+        if (rawDt > 0.034) {
+          const half = rawDt * 0.5;
+          updateRef.current(half);
+          updateRef.current(half);
+        } else {
+          updateRef.current(rawDt);
+        }
+      }
+      lastTime = time;
 
-      const ctx = canvasRef.current?.getContext('2d');
-      if (ctx) drawRef.current(ctx);
+      const el = canvasRef.current;
+      if (el) {
+        if (mainCanvasElRef.current !== el) {
+          mainCanvasElRef.current = el;
+          mainCtxRef.current = el.getContext('2d', {alpha: false});
+        }
+        const ctx = mainCtxRef.current;
+        if (ctx) drawRef.current(ctx, time);
+      }
 
       raf = requestAnimationFrame(loop);
     };

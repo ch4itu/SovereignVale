@@ -744,13 +744,13 @@ export function renderWorld(
   pack.tintsThisFrame = 0;
   pack.cleansThisFrame = 0;
   pack.rasterBank.bakesThisFrame = 0;
+  pack.rasterBank.bakeMsThisFrame = 0;
   if (pack.archStampDiplomacyMode !== Boolean(world.diplomacyColors)) {
     pack.archStampCache.clear();
     pack.archStampDiplomacyMode = Boolean(world.diplomacyColors);
   }
-  ctx.clearRect(0, 0, canvasW, canvasH);
 
-  // Dark highland void framing outer map edges
+  // Dark highland void framing outer map edges (opaque full-frame fill replaces redundant clearRect)
   ctx.fillStyle = THEME.fogUnexplored;
   ctx.fillRect(0, 0, canvasW, canvasH);
 
@@ -860,16 +860,21 @@ export function renderWorld(
   const mw = world.mapWidth;
   const mh = world.mapHeight;
 
-  // Resources (trees, berries, gold, stone, fish)
+  // Resources (trees, berries, gold, stone, fish) — zero-allocation inline projection & fast viewport cull
+  const hwR = TILE_W * 0.5;
+  const hhR = TILE_H * 0.5;
   for (let ri = 0; ri < world.resources.length; ri++) {
     const r = world.resources[ri];
-    const rtx = Math.max(0, Math.min(mw - 1, Math.floor(r.gx)));
-    const rty = Math.max(0, Math.min(mh - 1, Math.floor(r.gy)));
-    const fState = world.fog[rty * mw + rtx];
+    const rtx = r.gx < 0 ? 0 : r.gx >= mw ? mw - 1 : r.gx | 0;
+    const rty = r.gy < 0 ? 0 : r.gy >= mh ? mh - 1 : r.gy | 0;
+    const cellIdx = rty * mw + rtx;
+    const fState = world.fog[cellIdx];
     if (fState === 0) continue;
-    const elev = getElevationAt(world, r.gx, r.gy);
-    const {wx, wy} = gridToWorld(r.gx, r.gy, elev);
-    if (wx < minWx || wx > maxWx || wy < minWy || wy > maxWy) continue;
+    const elev = world.elevation[cellIdx];
+    const wx = (r.gx - r.gy) * hwR;
+    if (wx < minWx || wx > maxWx) continue;
+    const wy = (r.gx + r.gy) * hhR - elev * ELEVATION_STEP_PX;
+    if (wy < minWy || wy > maxWy) continue;
     const isFish = r.kind === 'shoreFish' || r.kind === 'deepFish';
     const rDepth = isFish ? r.gx + r.gy - 0.5 : r.gx + r.gy;
     if (r.kind === 'tree') {
@@ -1632,7 +1637,8 @@ function drawTerrainFromCache(
     const minCy = Math.max(0, Math.floor(minGy / cs));
     const maxCy = Math.min(Math.floor((h - 1) / cs), Math.floor(maxGy / cs));
     let bakedThisFrame = 0;
-    const maxBakesPerFrame = 12;
+    const maxBakesPerFrame = 2;
+    const chunkBakeStart = typeof performance !== 'undefined' ? performance.now() : 0;
 
     for (let cy = minCy; cy <= maxCy; cy++) {
       for (let cx = minCx; cx <= maxCx; cx++) {
@@ -1655,7 +1661,12 @@ function drawTerrainFromCache(
           // Refresh LRU recency
           cache.chunks.delete(key);
           cache.chunks.set(key, entry);
-        } else if (bakedThisFrame < maxBakesPerFrame) {
+        } else if (
+          bakedThisFrame < maxBakesPerFrame &&
+          (bakedThisFrame === 0 ||
+            typeof performance === 'undefined' ||
+            performance.now() - chunkBakeStart < 3.5)
+        ) {
           const built = bakeTerrainChunk(world, cache, cx, cy);
           if (built) {
             bakedThisFrame++;
@@ -1691,9 +1702,12 @@ function drawTerrainFromCache(
   const fxStep = visTiles > 8500 ? 2 : 1;
 
   // Dynamic animated water shimmer glints & pulsing white foaming shoreline edges
+  // (Zero-allocation inline projection + tight rectangular screen culling!)
   const t = world.elapsedTime;
-  const isLandTile = (code: number) =>
-    code === TERRAIN_CODE.grass || code === TERRAIN_CODE.sand || code === TERRAIN_CODE.forest;
+  const cullMinWx = minWx - hw * 2;
+  const cullMaxWx = maxWx + hw * 2;
+  const cullMinWy = minWy - hh * 3;
+  const cullMaxWy = maxWy + hh * 3;
 
   ctx.save();
   // Pass A: Gently pulsing white foaming shoreline edges where Coastal/Deep Water meets Sand/Grass
@@ -1703,32 +1717,39 @@ function drawTerrainFromCache(
   ctx.lineCap = 'round';
   ctx.beginPath();
   const inset = 0.08 + foamPulse * 0.06;
+  const fogArr = world.fog;
+  const terrArr = world.terrain;
+  const elevArr = world.elevation;
   for (let y = minGy; y <= maxGy; y += fxStep) {
+    const rowOff = y * w;
     for (let x = minGx; x <= maxGx; x += fxStep) {
-      const idx = y * w + x;
-      if (world.fog[idx] === 0) continue;
-      const code = world.terrain[idx];
+      const idx = rowOff + x;
+      if (fogArr[idx] === 0) continue;
+      const code = terrArr[idx];
       if (code < TERRAIN_CODE.shallows) continue;
-      const {wx, wy} = gridToWorld(x + 0.5, y + 0.5, 0);
-      if (y > 0 && isLandTile(world.terrain[(y - 1) * w + x])) {
+      const wx = (x - y) * hw;
+      if (wx < cullMinWx || wx > cullMaxWx) continue;
+      const wy = (x + y + 1) * hh;
+      if (wy < cullMinWy || wy > cullMaxWy) continue;
+      if (y > 0 && terrArr[idx - w] <= TERRAIN_CODE.forest) {
         const ox = -inset * hw;
         const oy = inset * hh;
         ctx.moveTo(wx + ox, wy - hh + oy);
         ctx.lineTo(wx + hw + ox, wy + oy);
       }
-      if (x + 1 < w && isLandTile(world.terrain[y * w + (x + 1)])) {
+      if (x + 1 < w && terrArr[idx + 1] <= TERRAIN_CODE.forest) {
         const ox = -inset * hw;
         const oy = -inset * hh;
         ctx.moveTo(wx + hw + ox, wy + oy);
         ctx.lineTo(wx + ox, wy + hh + oy);
       }
-      if (y + 1 < h && isLandTile(world.terrain[(y + 1) * w + x])) {
+      if (y + 1 < h && terrArr[idx + w] <= TERRAIN_CODE.forest) {
         const ox = inset * hw;
         const oy = -inset * hh;
         ctx.moveTo(wx + ox, wy + hh + oy);
         ctx.lineTo(wx - hw + ox, wy + oy);
       }
-      if (x > 0 && isLandTile(world.terrain[y * w + (x - 1)])) {
+      if (x > 0 && terrArr[idx - 1] <= TERRAIN_CODE.forest) {
         const ox = inset * hw;
         const oy = inset * hh;
         ctx.moveTo(wx - hw + ox, wy + oy);
@@ -1743,13 +1764,17 @@ function drawTerrainFromCache(
   ctx.lineWidth = 1.3;
   ctx.beginPath();
   for (let y = minGy; y <= maxGy; y += fxStep) {
+    const rowOff = y * w;
     for (let x = minGx; x <= maxGx; x += fxStep) {
-      const idx = y * w + x;
-      if (world.fog[idx] === 0) continue;
-      const code = world.terrain[idx];
+      const idx = rowOff + x;
+      if (fogArr[idx] === 0) continue;
+      const code = terrArr[idx];
       if (code < TERRAIN_CODE.shallows) continue;
       if (((x * 3 + y * 5) & 3) !== 0) continue;
-      const {wx, wy} = gridToWorld(x + 0.5, y + 0.5, 0);
+      const wx = (x - y) * hw;
+      if (wx < cullMinWx || wx > cullMaxWx) continue;
+      const wy = (x + y + 1) * hh;
+      if (wy < cullMinWy || wy > cullMaxWy) continue;
       const drift = Math.sin(t * 2.2 + x * 0.7 + y * 0.9) * 5;
       const len = code === TERRAIN_CODE.deep_water ? 12 : 8;
       ctx.moveTo(wx - len * 0.5 + drift, wy);
@@ -1762,14 +1787,18 @@ function drawTerrainFromCache(
   ctx.fillStyle = 'rgba(224, 242, 254, 0.52)';
   ctx.beginPath();
   for (let y = minGy; y <= maxGy; y += fxStep) {
+    const rowOff = y * w;
     for (let x = minGx; x <= maxGx; x += fxStep) {
-      const idx = y * w + x;
-      if (world.fog[idx] === 0) continue;
-      const code = world.terrain[idx];
+      const idx = rowOff + x;
+      if (fogArr[idx] === 0) continue;
+      const code = terrArr[idx];
       if (code !== TERRAIN_CODE.coastal_water && code !== TERRAIN_CODE.deep_water) continue;
+      const wx = (x - y) * hw;
+      if (wx < cullMinWx || wx > cullMaxWx) continue;
+      const wy = (x + y + 1) * hh;
+      if (wy < cullMinWy || wy > cullMaxWy) continue;
       const shimmer = Math.sin(t * 2.8 + x * 1.9 + y * 2.3);
       if (shimmer < 0.78) continue;
-      const {wx, wy} = gridToWorld(x + 0.5, y + 0.5, 0);
       const gxOff = ((x * 7 + y * 13) % 16) - 8;
       const gyOff = ((x * 11 + y * 5) % 8) - 4;
       const sz = (shimmer - 0.78) * 16;
@@ -1792,13 +1821,17 @@ function drawTerrainFromCache(
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let y = minGy; y <= maxGy; y++) {
+      const rowOff = y * w;
       for (let x = minGx; x <= maxGx; x++) {
-        const idx = y * w + x;
-        if (world.fog[idx] === 0) continue;
-        const code = world.terrain[idx];
+        const idx = rowOff + x;
+        if (fogArr[idx] === 0) continue;
+        const code = terrArr[idx];
         if (code === TERRAIN_CODE.coastal_water || code === TERRAIN_CODE.deep_water) continue;
-        const elev = world.elevation[idx];
-        const {wx, wy} = gridToWorld(x + 0.5, y + 0.5, elev);
+        const wx = (x - y) * hw;
+        if (wx < cullMinWx || wx > cullMaxWx) continue;
+        const elev = elevArr[idx];
+        const wy = (x + y + 1) * hh - elev * ELEVATION_STEP_PX;
+        if (wy < cullMinWy || wy > cullMaxWy) continue;
         ctx.moveTo(wx, wy - hh);
         ctx.lineTo(wx + hw, wy);
         ctx.lineTo(wx, wy + hh);
@@ -1810,19 +1843,24 @@ function drawTerrainFromCache(
     ctx.restore();
   }
 
-  // Batched 2-pass Fog of War overlay (auto-strided to 2x2 tiles only when zoomed ultra-far out on 320+/400 maps)
+  // Batched 2-pass Fog of War overlay (zero-allocation + tight screen culling!)
   const fogStep = visTiles > 11000 ? 2 : 1;
   const fhw = hw * fogStep;
   const fhh = hh * fogStep;
+  const halfStep = fogStep * 0.5;
 
   ctx.beginPath();
   let hasUnexplored = false;
   for (let y = minGy; y <= maxGy; y += fogStep) {
+    const rowOff = y * w;
     for (let x = minGx; x <= maxGx; x += fogStep) {
-      const idx = y * w + x;
-      if (world.fog[idx] !== 0) continue;
-      const elev = world.elevation[idx];
-      const {wx, wy} = gridToWorld(x + fogStep * 0.5, y + fogStep * 0.5, elev);
+      const idx = rowOff + x;
+      if (fogArr[idx] !== 0) continue;
+      const wx = (x - y) * hw;
+      if (wx < cullMinWx || wx > cullMaxWx) continue;
+      const elev = elevArr[idx];
+      const wy = (x + y + halfStep * 2) * hh - elev * ELEVATION_STEP_PX;
+      if (wy < cullMinWy || wy > cullMaxWy) continue;
       const skirtPad = elev > 0 ? ELEVATION_STEP_PX : 0;
       ctx.moveTo(wx, wy - fhh - 1);
       ctx.lineTo(wx + fhw + 1.4, wy);
@@ -1840,11 +1878,15 @@ function drawTerrainFromCache(
   ctx.beginPath();
   let hasDimmed = false;
   for (let y = minGy; y <= maxGy; y += fogStep) {
+    const rowOff = y * w;
     for (let x = minGx; x <= maxGx; x += fogStep) {
-      const idx = y * w + x;
-      if (world.fog[idx] !== 1) continue;
-      const elev = world.elevation[idx];
-      const {wx, wy} = gridToWorld(x + fogStep * 0.5, y + fogStep * 0.5, elev);
+      const idx = rowOff + x;
+      if (fogArr[idx] !== 1) continue;
+      const wx = (x - y) * hw;
+      if (wx < cullMinWx || wx > cullMaxWx) continue;
+      const elev = elevArr[idx];
+      const wy = (x + y + halfStep * 2) * hh - elev * ELEVATION_STEP_PX;
+      if (wy < cullMinWy || wy > cullMaxWy) continue;
       ctx.moveTo(wx, wy - fhh - 0.5);
       ctx.lineTo(wx + fhw + 0.8, wy);
       ctx.lineTo(wx, wy + fhh + 0.8);
@@ -8513,36 +8555,48 @@ export function renderMinimap(
     }
   }
 
-  // Resources (Hidden in Combat filter; Vivid & Enlarged in Econ filter!)
+  // Resources (Hidden in Combat filter; Batched into 5 draw calls instead of 2,500 individual fillRects!)
   if (filter !== 'combat') {
+    const isEcon = filter === 'econ';
+    const treeSz = isEcon ? 2.0 : 1.8;
+    const nodeSz = isEcon ? 3.8 : 2.6;
+    const treeHalf = treeSz * 0.5;
+    const nodeHalf = nodeSz * 0.5;
+    const buckets: Array<{color: string; coords: number[]; sz: number; half: number}> = [
+      {color: isEcon ? '#4ADE80' : '#244621', coords: [], sz: treeSz, half: treeHalf},
+      {color: '#FBBF24', coords: [], sz: nodeSz, half: nodeHalf},
+      {color: '#E2E8F0', coords: [], sz: nodeSz, half: nodeHalf},
+      {color: '#F43F5E', coords: [], sz: nodeSz, half: nodeHalf},
+      {color: '#38BDF8', coords: [], sz: nodeSz, half: nodeHalf},
+    ];
     for (let i = 0; i < world.resources.length; i++) {
       const r = world.resources[i];
-      const rx = Math.max(0, Math.min(mw - 1, Math.floor(r.gx)));
-      const ry = Math.max(0, Math.min(mh - 1, Math.floor(r.gy)));
-      const f = world.fog[ry * mw + rx];
-      if (f === 0) continue;
-      const pt = toMini(r.gx, r.gy);
-      ctx.fillStyle =
-        r.kind === 'gold'
-          ? '#FBBF24'
-          : r.kind === 'stone'
-            ? '#E2E8F0'
-            : r.kind === 'berry'
-              ? '#F43F5E'
-              : r.kind === 'shoreFish' || r.kind === 'deepFish'
-                ? '#38BDF8'
-                : filter === 'econ'
-                  ? '#4ADE80'
-                  : '#244621';
-      const sz =
-        filter === 'econ'
-          ? r.kind === 'tree'
-            ? 2.0
-            : 3.8
-          : r.kind === 'tree'
-            ? 1.8
-            : 2.6;
-      ctx.fillRect(pt.mx - sz * 0.5, pt.my - sz * 0.5, sz, sz);
+      const rx = r.gx < 0 ? 0 : r.gx >= mw ? mw - 1 : r.gx | 0;
+      const ry = r.gy < 0 ? 0 : r.gy >= mh ? mh - 1 : r.gy | 0;
+      if (world.fog[ry * mw + rx] === 0) continue;
+      const mx = cx + (r.gx - r.gy - halfDiff) * scaleX;
+      const my = cy + (r.gx + r.gy - halfSum) * scaleY;
+      const bi =
+        r.kind === 'tree'
+          ? 0
+          : r.kind === 'gold'
+            ? 1
+            : r.kind === 'stone'
+              ? 2
+              : r.kind === 'berry'
+                ? 3
+                : 4;
+      buckets[bi].coords.push(mx, my);
+    }
+    for (let bi = 0; bi < buckets.length; bi++) {
+      const bk = buckets[bi];
+      if (bk.coords.length === 0) continue;
+      ctx.fillStyle = bk.color;
+      ctx.beginPath();
+      for (let j = 0; j < bk.coords.length; j += 2) {
+        ctx.rect(bk.coords[j] - bk.half, bk.coords[j + 1] - bk.half, bk.sz, bk.sz);
+      }
+      ctx.fill();
     }
   }
 

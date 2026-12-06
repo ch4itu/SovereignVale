@@ -285,6 +285,8 @@ export interface WorldSyncSnapshot {
   u: CompactUnitSync[];
   b: CompactBuildingSync[];
   r?: ResourceNode[];
+  rd?: Array<[string, number]>;
+  rr?: string[];
   w: CompactWildlifeSync[];
   p: CompactProjectileSync[];
   fl: MapFlare[];
@@ -425,6 +427,7 @@ export function buildWorldSyncSnapshot(
   gameSpeed: GameSpeedPreset,
   isSimPaused: boolean,
   includeResources: boolean,
+  resourceDelta?: {changed: Array<[string, number]>; removed: string[]},
 ): WorldSyncSnapshot {
   return {
     seq,
@@ -520,6 +523,14 @@ export function buildWorldSyncSnapshot(
           amount: Math.round(res.amount),
         }))
       : undefined,
+    rd:
+      !includeResources && resourceDelta && resourceDelta.changed.length > 0
+        ? resourceDelta.changed
+        : undefined,
+    rr:
+      !includeResources && resourceDelta && resourceDelta.removed.length > 0
+        ? resourceDelta.removed
+        : undefined,
     w: world.wildlife.map((wl) => ({
       id: wl.id,
       k: wl.kind,
@@ -782,11 +793,25 @@ export function applyWorldSyncSnapshot(
     world.selectedBuildingId = world.selectedBuildingIds[0] ?? null;
   }
 
-  // Resources (when sent)
+  // Resources (full sync at match start, tiny delta updates during gameplay!)
   if (snap.r) {
     const resCountChanged = world.resources.length !== snap.r.length;
     world.resources = snap.r;
     if (resCountChanged) buildingLayoutChanged = true;
+  } else {
+    if (snap.rr && snap.rr.length > 0) {
+      const removedSet = new Set(snap.rr);
+      const prevLen = world.resources.length;
+      world.resources = world.resources.filter((res) => !removedSet.has(res.id));
+      if (world.resources.length !== prevLen) buildingLayoutChanged = true;
+    }
+    if (snap.rd && snap.rd.length > 0) {
+      const deltaMap = new Map<string, number>(snap.rd);
+      for (let i = 0; i < world.resources.length; i++) {
+        const amt = deltaMap.get(world.resources[i].id);
+        if (amt !== undefined) world.resources[i].amount = amt;
+      }
+    }
   }
 
   // Wildlife
@@ -859,13 +884,20 @@ export function applyWorldSyncSnapshot(
   if (buildingLayoutChanged) {
     rebuildBlockedGrid(world);
     recalcPopulation(world);
+    updateFogOfWar(world);
+    world.fogUpdateTimer = 0.24;
+  } else if (world.fogUpdateTimer <= 0) {
+    updateFogOfWar(world);
+    world.fogUpdateTimer = 0.24;
   }
-  updateFogOfWar(world);
   syncLocalPerspective(world);
 }
 
 export function interpolateClientWorld(world: WorldState, dt: number): void {
   const step = Math.min(0.05, dt);
+  if (world.fogUpdateTimer > 0) {
+    world.fogUpdateTimer = Math.max(0, world.fogUpdateTimer - step);
+  }
   for (const u of world.units) {
     if (u.dying) {
       u.deathTimer = Math.max(0, u.deathTimer - step);
@@ -1083,6 +1115,7 @@ export class MultiplayerManager {
   private clientConns = new Map<string, DataConnection>();
   private pingTimer: number | null = null;
   private snapSeq = 0;
+  private lastResAmounts = new Map<string, number>();
   private latestHostSettings: MatchSettings | null = null;
   private cb: MpCallbacks;
 
@@ -1566,6 +1599,11 @@ export class MultiplayerManager {
   ) {
     if (this.role !== 'host') return;
     this.snapSeq = 1;
+    this.lastResAmounts.clear();
+    for (let i = 0; i < world.resources.length; i++) {
+      const r = world.resources[i];
+      this.lastResAmounts.set(r.id, Math.round(r.amount));
+    }
     const terrainRle = encodeUint8Rle(world.terrain);
     const elevationRle = encodeUint8Rle(world.elevation);
     const snap = buildWorldSyncSnapshot(world, this.snapSeq, gameSpeed, isSimPaused, true);
@@ -1593,12 +1631,38 @@ export class MultiplayerManager {
   ) {
     if (this.role !== 'host' || this.clientConns.size === 0) return;
     this.snapSeq++;
+    let delta: {changed: Array<[string, number]>; removed: string[]} | undefined;
+    if (!includeResources) {
+      const changed: Array<[string, number]> = [];
+      const seen = new Set<string>();
+      for (let i = 0; i < world.resources.length; i++) {
+        const r = world.resources[i];
+        const amt = Math.round(r.amount);
+        seen.add(r.id);
+        const prev = this.lastResAmounts.get(r.id);
+        if (prev !== amt) {
+          changed.push([r.id, amt]);
+          this.lastResAmounts.set(r.id, amt);
+        }
+      }
+      const removed: string[] = [];
+      for (const id of this.lastResAmounts.keys()) {
+        if (!seen.has(id)) {
+          removed.push(id);
+          this.lastResAmounts.delete(id);
+        }
+      }
+      if (changed.length > 0 || removed.length > 0) {
+        delta = {changed, removed};
+      }
+    }
     const snap = buildWorldSyncSnapshot(
       world,
       this.snapSeq,
       gameSpeed,
       isSimPaused,
       includeResources,
+      delta,
     );
     for (const conn of this.clientConns.values()) {
       this.safeSend(conn, {type: 'world_snap', snap});

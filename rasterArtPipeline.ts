@@ -44,6 +44,7 @@ export interface RasterSpriteBank {
   resources: Map<string, HTMLCanvasElement>;
   silhouettes: Map<string, HTMLCanvasElement>;
   bakesThisFrame: number;
+  bakeMsThisFrame: number;
 }
 
 export function createRasterSpriteBank(): RasterSpriteBank {
@@ -54,7 +55,14 @@ export function createRasterSpriteBank(): RasterSpriteBank {
     resources: new Map(),
     silhouettes: new Map(),
     bakesThisFrame: 0,
+    bakeMsThisFrame: 0,
   };
+}
+
+function canBakeRaster(bank: RasterSpriteBank, maxCount: number): boolean {
+  if (bank.bakesThisFrame >= maxCount) return false;
+  if (bank.bakesThisFrame > 0 && bank.bakeMsThisFrame >= 3.0) return false;
+  return true;
 }
 
 function lruGet<V>(map: Map<string, V>, key: string): V | undefined {
@@ -363,15 +371,38 @@ function runPixelPipeline(
               Math.min(1, (minGBExcess - (minExcessGate - 2)) / 18) *
               Math.min(1, (sat - (minSatGate - 0.02)) / 0.16);
             if (clothWeight > 0.02) {
-              const [, pS, pL] = rgbToHsl(r, g, b);
+              // Zero-allocation inline RGB -> S/L -> RGB remap (eliminates 200k+ temp arrays per sheet!)
+              const rn = r * (1 / 255);
+              const gn = g * (1 / 255);
+              const bn = b * (1 / 255);
+              const cMax = rn > gn ? (rn > bn ? rn : bn) : (gn > bn ? gn : bn);
+              const cMin = rn < gn ? (rn < bn ? rn : bn) : (gn < bn ? gn : bn);
+              const pL = (cMax + cMin) * 0.5;
+              const diff = cMax - cMin;
+              const pS = diff <= 0.0001 ? 0 : pL > 0.5 ? diff / (2 - cMax - cMin) : diff / (cMax + cMin);
               const outS = Math.max(0.30, Math.min(0.96, pS * 0.34 + tS * 0.72));
               // Preserve original hand-painted luminance & fold shadows while letting Amber/Gold stay bright
               const lumBias = (tL - 0.46) * 0.24;
               const outL = Math.max(0.06, Math.min(0.92, pL * (1 + lumBias)));
-              const [nr, ng, nb] = hslToRgb(tH, outS, outL);
-              r = Math.round(r * (1 - clothWeight) + nr * clothWeight);
-              g = Math.round(g * (1 - clothWeight) + ng * clothWeight);
-              b = Math.round(b * (1 - clothWeight) + nb * clothWeight);
+              let nr: number;
+              let ng: number;
+              let nb: number;
+              if (outS <= 0.0001) {
+                const v = clampByte(outL * 255);
+                nr = v;
+                ng = v;
+                nb = v;
+              } else {
+                const q = outL < 0.5 ? outL * (1 + outS) : outL + outS - outL * outS;
+                const p = 2 * outL - q;
+                nr = clampByte(hueToRgb(p, q, tH + 1 / 3) * 255);
+                ng = clampByte(hueToRgb(p, q, tH) * 255);
+                nb = clampByte(hueToRgb(p, q, tH - 1 / 3) * 255);
+              }
+              const invW = 1 - clothWeight;
+              r = Math.round(r * invW + nr * clothWeight);
+              g = Math.round(g * invW + ng * clothWeight);
+              b = Math.round(b * invW + nb * clothWeight);
             }
           }
         }
@@ -653,8 +684,9 @@ export function getBuildingRasterSprite(
   const cached = lruGet(bank.buildings, key);
   if (cached) return cached;
 
-  if (bank.bakesThisFrame >= 6) return rawImg;
+  if (!canBakeRaster(bank, 2)) return rawImg;
   bank.bakesThisFrame++;
+  const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
 
   const built = createProcessedCanvas(rawImg, 360, {
     targetColorHex: displayColorHex,
@@ -668,6 +700,7 @@ export function getBuildingRasterSprite(
     cropToTightBounds: true,
     cropAlphaThreshold: 20,
   });
+  if (typeof performance !== 'undefined') bank.bakeMsThisFrame += performance.now() - t0;
   if (!built) return rawImg;
   lruSet(bank.buildings, key, built, MAX_BUILDING_CACHE);
   return built;
@@ -697,8 +730,9 @@ export function getFactionTintedStaticSprite(
   const cached = lruGet(bank.statics, key);
   if (cached) return cached;
 
-  if (bank.bakesThisFrame >= 8) return rawImg;
+  if (!canBakeRaster(bank, 2)) return rawImg;
   bank.bakesThisFrame++;
+  const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
 
   const built = createProcessedCanvas(rawImg, 256, {
     targetColorHex: displayColorHex,
@@ -710,6 +744,7 @@ export function getFactionTintedStaticSprite(
     cropToTightBounds: true,
     cropAlphaThreshold: 24,
   });
+  if (typeof performance !== 'undefined') bank.bakeMsThisFrame += performance.now() - t0;
   if (!built) return rawImg;
   lruSet(bank.statics, key, built, MAX_STATIC_CACHE);
   return built;
@@ -732,8 +767,9 @@ export function getFactionTintedSpritesheet(
   const cached = lruGet(bank.sheets, key);
   if (cached) return cached;
 
-  if (bank.bakesThisFrame >= 5) return rawImg;
+  if (!canBakeRaster(bank, 1)) return rawImg;
   bank.bakesThisFrame++;
+  const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
 
   // Downscale 8192x512 -> 2048x128 (or keep pre-resized 2048x128 1:1), preserving spriteScale relative to 512px frame height
   const targetScale = Math.min(1, 2048 / Math.max(rawImg.naturalWidth, 1));
@@ -750,6 +786,7 @@ export function getFactionTintedSpritesheet(
     },
     targetScale,
   );
+  if (typeof performance !== 'undefined') bank.bakeMsThisFrame += performance.now() - t0;
   if (!built) return rawImg;
   built.dataset.spriteScale = String(effSpriteScale);
   lruSet(bank.sheets, key, built, MAX_SHEET_CACHE);
@@ -771,8 +808,9 @@ export function getCleanResourceRaster(
   const cached = lruGet(bank.resources, key);
   if (cached) return cached;
 
-  if (bank.bakesThisFrame >= 6) return rawImg;
+  if (!canBakeRaster(bank, 2)) return rawImg;
   bank.bakesThisFrame++;
+  const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
 
   const built = createProcessedCanvas(rawImg, 240, {
     remapTeal: false,
@@ -781,6 +819,7 @@ export function getCleanResourceRaster(
     cropToTightBounds: true,
     cropAlphaThreshold: 20,
   });
+  if (typeof performance !== 'undefined') bank.bakeMsThisFrame += performance.now() - t0;
   if (!built) return rawImg;
   lruSet(bank.resources, key, built, MAX_RESOURCE_CACHE);
   return built;
@@ -809,7 +848,7 @@ export function getUnitSilhouetteStamp(
   const fullKey = `${cacheKey}__${colorHex}`;
   const cached = lruGet(bank.silhouettes, fullKey);
   if (cached) return cached;
-  if (bank.bakesThisFrame >= 8) return null;
+  if (!canBakeRaster(bank, 4)) return null;
   bank.bakesThisFrame++;
 
   const canvas = document.createElement('canvas');
