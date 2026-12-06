@@ -36,3 +36,11 @@ body,
 ::-webkit-scrollbar-thumb:hover {
   background: #8f6e39;
 }
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

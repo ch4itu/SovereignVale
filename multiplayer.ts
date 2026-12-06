@@ -53,6 +53,7 @@ import {
   toggleAutoScout,
   toggleCatapultPack,
   toggleFortressGateLock,
+  toggleFullMapReveal,
   tradeResource,
   triggerRallyHorn,
   ungarrisonBuilding,
@@ -179,6 +180,7 @@ export type MpCommand =
       res?: ResourceType;
     }
   | {kind: 'cheat'; rawCmd: string}
+  | {kind: 'toggleFullMapReveal'}
   | {kind: 'resign'};
 
 export interface CompactUnitSync {
@@ -1196,6 +1198,11 @@ export function executeMultiplayerCommand(
       break;
     case 'cheat':
       executeCheatCommand(world, cmd.rawCmd, factionId);
+      break;
+    case 'toggleFullMapReveal':
+      if (world.settings.allowCheats) {
+        toggleFullMapReveal(world);
+      }
       break;
     case 'resign':
       resignPlayerMatch(world, factionId);

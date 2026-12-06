@@ -506,6 +506,8 @@ export default function App() {
   // --- DUAL-ORIENTATION VIEWPORT, DYNAMIC CANVAS & FULLSCREEN / THEATER MODE ---
   const [viewportSize, setViewportSize] = useState<{w: number; h: number}>(readLiveViewport);
   const isPortrait = viewportSize.h > viewportSize.w;
+  const isCompactLandscape =
+    !isPortrait && (effectiveMobileUi || viewportSize.h <= 520 || viewportSize.w < 1120);
   const isPortraitRef = useRef(isPortrait);
   const prevPortraitRef = useRef(isPortrait);
   isPortraitRef.current = isPortrait;
@@ -3511,8 +3513,8 @@ export default function App() {
         className={`w-full max-w-full overflow-x-hidden bg-gradient-to-b from-[#261D14] to-[#17110C] border-b-2 border-[#C89B49]/85 z-20 shrink-0 shadow-[inset_0_-1px_0_rgba(253,230,138,0.18)] ${
           isPortrait
             ? `flex flex-col gap-1 px-2 ${isTheaterMode ? 'py-0.5' : 'py-1'}`
-            : `flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1 px-2 sm:px-3 ${
-                isTheaterMode ? 'py-0.5' : 'py-1'
+            : `flex flex-nowrap items-center justify-between gap-1 ${
+                isCompactLandscape ? 'px-1.5 py-0.5' : 'px-2 sm:px-3 py-1'
               }`
         }`}>
         {isPortrait ? (
@@ -3717,31 +3719,48 @@ export default function App() {
           </>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
+            <div
+              className={`flex flex-nowrap items-center min-w-0 flex-1 overflow-x-auto no-scrollbar ${
+                isCompactLandscape ? 'gap-1' : 'gap-1 sm:gap-1.5'
+              }`}>
               {/* Four Highland Resources */}
-              <div className="flex flex-wrap items-center gap-1 min-w-0">
-                <span className="px-1.5 py-0.5 rounded bg-[#241C14] border border-[#B48A3E]/40 text-[10px] sm:text-xs whitespace-nowrap font-semibold">
+              <div className="flex flex-nowrap items-center gap-0.5 sm:gap-1 shrink-0">
+                <span
+                  className={`${
+                    isCompactLandscape ? 'px-1 text-[10px]' : 'px-1.5 text-[10px] sm:text-xs'
+                  } py-0.5 rounded bg-[#241C14] border border-[#B48A3E]/40 whitespace-nowrap font-semibold`}>
                   <span className="text-lime-400">W</span>{' '}
                   {hudSnap.infiniteResources ? '∞' : hudSnap.wood}
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-[#241C14] border border-[#B48A3E]/40 text-[10px] sm:text-xs whitespace-nowrap font-semibold">
+                <span
+                  className={`${
+                    isCompactLandscape ? 'px-1 text-[10px]' : 'px-1.5 text-[10px] sm:text-xs'
+                  } py-0.5 rounded bg-[#241C14] border border-[#B48A3E]/40 whitespace-nowrap font-semibold`}>
                   <span className="text-rose-400">F</span>{' '}
                   {hudSnap.infiniteResources ? '∞' : hudSnap.food}
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-[#241C14] border border-[#B48A3E]/40 text-[10px] sm:text-xs whitespace-nowrap font-semibold">
+                <span
+                  className={`${
+                    isCompactLandscape ? 'px-1 text-[10px]' : 'px-1.5 text-[10px] sm:text-xs'
+                  } py-0.5 rounded bg-[#241C14] border border-[#B48A3E]/40 whitespace-nowrap font-semibold`}>
                   <span className="text-yellow-400">G</span>{' '}
                   {hudSnap.infiniteResources ? '∞' : hudSnap.gold}
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-[#241C14] border border-[#B48A3E]/40 text-[10px] sm:text-xs whitespace-nowrap font-semibold">
+                <span
+                  className={`${
+                    isCompactLandscape ? 'px-1 text-[10px]' : 'px-1.5 text-[10px] sm:text-xs'
+                  } py-0.5 rounded bg-[#241C14] border border-[#B48A3E]/40 whitespace-nowrap font-semibold`}>
                   <span className="text-[#D4C3A6]">S</span>{' '}
                   {hudSnap.infiniteResources ? '∞' : hudSnap.stone}
                 </span>
               </div>
 
               {/* Population, Era, Timers & Tactical Actions */}
-              <div className="flex flex-wrap items-center gap-1 min-w-0">
+              <div className="flex flex-nowrap items-center gap-1 shrink-0">
                 <span
-                  className="px-1.5 py-0.5 rounded border text-[10px] sm:text-xs whitespace-nowrap font-semibold"
+                  className={`${
+                    isCompactLandscape ? 'px-1 text-[10px]' : 'px-1.5 text-[10px] sm:text-xs'
+                  } py-0.5 rounded border whitespace-nowrap font-semibold`}
                   style={
                     hudSnap.popCurrent >= hudSnap.popCap
                       ? {
@@ -3755,24 +3774,38 @@ export default function App() {
                           color: TEAM_COLOR_DEFS[hudSnap.playerColor].light,
                         }
                   }>
-                  <span className="max-[400px]:hidden">Pop </span>
+                  {!isCompactLandscape && <span className="max-[400px]:hidden">Pop </span>}
                   {hudSnap.popCurrent}/{hudSnap.popCap}
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-[#231D12] border border-[#B48A3E] text-[10px] sm:text-xs whitespace-nowrap font-bold text-[#FDE68A]">
-                  <span className="max-[400px]:hidden">
-                    {ERA_DEFS[hudSnap.era].shortName}{' '}
-                  </span>
-                  {ERA_DEFS[hudSnap.era].roman}
+                <span
+                  className={`${
+                    isCompactLandscape ? 'px-1 text-[10px]' : 'px-1.5 text-[10px] sm:text-xs'
+                  } py-0.5 rounded bg-[#231D12] border border-[#B48A3E] whitespace-nowrap font-bold text-[#FDE68A]`}>
+                  {isCompactLandscape ? (
+                    <>Era {ERA_DEFS[hudSnap.era].roman}</>
+                  ) : (
+                    <>
+                      <span className="max-[400px]:hidden">
+                        {ERA_DEFS[hudSnap.era].shortName}{' '}
+                      </span>
+                      {ERA_DEFS[hudSnap.era].roman}
+                    </>
+                  )}
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-[#241C14] border border-[#4D3D2D] text-[10px] sm:text-xs whitespace-nowrap text-[#D4C3A6] flex items-center gap-1 max-[400px]:hidden">
-                  <Clock size={11} className="text-[#B48A3E]" />
+                <span
+                  className={`${
+                    isCompactLandscape
+                      ? 'hidden min-[700px]:flex px-1 text-[10px]'
+                      : 'flex px-1.5 text-[10px] sm:text-xs max-[400px]:hidden'
+                  } py-0.5 rounded bg-[#241C14] border border-[#4D3D2D] whitespace-nowrap text-[#D4C3A6] items-center gap-1`}>
+                  <Clock size={10} className="text-[#B48A3E]" />
                   {hudSnap.victoryCondition === 'time_limit'
                     ? formatTime(hudSnap.timeLimitRemaining)
                     : formatTime(hudSnap.elapsedTime)}
                 </span>
 
-                {/* Live Active Map Name & Exact Tile Grid Dimensions Pill */}
-                {gameState.status === 'PLAYING' && (
+                {/* Live Active Map Name & Exact Tile Grid Dimensions Pill (hidden on compact mobile landscape to keep 1 crisp row) */}
+                {gameState.status === 'PLAYING' && !isCompactLandscape && (
                   <span
                     title={`Active Map: ${MAP_DEFS[hudSnap.mapType].name} • ${hudSnap.mapWidth}×${hudSnap.mapHeight} tiles`}
                     className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded bg-[#241C14] border border-[#B48A3E]/55 text-[10px] sm:text-xs whitespace-nowrap font-semibold text-[#E8C87A]">
@@ -3986,31 +4019,35 @@ export default function App() {
                     type="button"
                     onClick={() => setShowDiplomacyWidget((prev) => !prev)}
                     title="Toggle Diplomacy & Live Scores Panel"
-                    className={`px-1.5 py-0.5 rounded border text-[10px] sm:text-xs font-bold whitespace-nowrap flex items-center gap-1 transition-colors ${
+                    className={`${
+                      isCompactLandscape ? 'px-1.5 text-[10px]' : 'px-1.5 text-[10px] sm:text-xs'
+                    } py-0.5 rounded border font-bold whitespace-nowrap flex items-center gap-1 transition-colors ${
                       showDiplomacyWidget
                         ? 'bg-[#B48A3E] border-[#FEF08A] text-[#1A120A]'
                         : 'bg-[#241C14] hover:bg-[#2E2318] border-[#B48A3E]/60 text-[#FDE68A]'
                     }`}>
                     <Trophy size={11} />
-                    <span>Scores</span>
+                    {!isCompactLandscape && <span>Scores</span>}
                   </button>
                 )}
               </div>
             </div>
 
             {/* Dedicated Top-Right Fullscreen [ ] + Settings/Pause Gear Buttons */}
-            <div className="flex items-center gap-1 shrink-0 ml-1">
+            <div className="flex items-center gap-1 shrink-0 ml-0.5">
               <button
                 type="button"
                 onClick={handleToggleFullscreen}
                 aria-label={isFullscreenActive ? 'Exit Fullscreen' : 'Enter Fullscreen'}
                 title={isFullscreenActive ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-                className={`px-2 py-1 rounded border text-xs font-bold flex items-center justify-center transition-colors active:scale-95 ${
+                className={`${
+                  isCompactLandscape ? 'px-1.5 py-0.5' : 'px-2 py-1'
+                } rounded border text-xs font-bold flex items-center justify-center transition-colors active:scale-95 ${
                   isFullscreenActive
                     ? 'bg-[#B48A3E] border-[#FEF08A] text-[#1A120A]'
                     : 'bg-[#2E2318] hover:bg-[#3F3122] border-[#B48A3E]/80 text-[#FDE68A]'
                 }`}>
-                <FullscreenIcon active={isFullscreenActive} size={14} />
+                <FullscreenIcon active={isFullscreenActive} size={isCompactLandscape ? 13 : 14} />
               </button>
               <button
                 type="button"
@@ -4020,10 +4057,13 @@ export default function App() {
                     setIsGameMenuOpen((prev) => !prev);
                   }
                 }}
+                aria-label="Options & Pause Menu"
                 title="Options & Pause Menu (Esc / P)"
-                className="px-2.5 py-1 rounded bg-[#2E2318] hover:bg-[#3F3122] border border-[#B48A3E] text-[#F5E6C8] text-xs font-bold flex items-center gap-1 transition-colors">
-                <Settings size={14} className="text-[#EAB308]" />
-                <span>Menu</span>
+                className={`${
+                  isCompactLandscape ? 'px-1.5 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'
+                } rounded bg-[#2E2318] hover:bg-[#3F3122] border border-[#B48A3E] text-[#F5E6C8] font-bold flex items-center gap-1 transition-colors`}>
+                <Settings size={isCompactLandscape ? 13 : 14} className="text-[#EAB308]" />
+                {!isCompactLandscape && <span>Menu</span>}
               </button>
             </div>
           </>
@@ -4575,8 +4615,11 @@ export default function App() {
           )}
           onToggleFullMapReveal={() => {
             if (!worldRef.current) return;
-            toggleFullMapReveal(worldRef.current);
-            setHudSnap(makeHudSnapshot(worldRef.current));
+            sendOrRunCmd({kind: 'toggleFullMapReveal'}, () => {
+              if (!worldRef.current) return;
+              toggleFullMapReveal(worldRef.current);
+              setHudSnap(makeHudSnapshot(worldRef.current));
+            });
           }}
           sfxVolume={sfxVolume}
           onChangeSfxVolume={(v) => {
