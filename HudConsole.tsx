@@ -177,6 +177,7 @@ export const FullscreenIcon: React.FC<{active: boolean; size?: number}> = ({
 export interface DiplomacyRow {
   id: FactionId;
   isHuman: boolean;
+  isLocalPlayer?: boolean;
   name: string;
   house: HouseId;
   team: TeamId;
@@ -475,8 +476,10 @@ export const DiplomacyScoresWidget: React.FC<{
                   className={`font-bold truncate ${
                     r.eliminated ? 'line-through text-[#A6947A]' : 'text-[#F5E6C8]'
                   }`}>
-                  {HOUSE_DEFS[r.house].shortName}
-                  {r.isHuman ? ' (You)' : ''}
+                  {r.isHuman && r.name && r.name !== 'You'
+                    ? r.name
+                    : HOUSE_DEFS[r.house].shortName}
+                  {r.isLocalPlayer ? ' (You)' : ''}
                 </span>
                 {crownGuard && !r.eliminated && r.hasSovereign && (
                   <span title="High Sovereign Alive" className="text-[10px] shrink-0">

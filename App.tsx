@@ -368,6 +368,7 @@ function makeHudSnapshot(w: WorldState): HudSnapshot {
   const diplomacyRows: DiplomacyRow[] = w.factions.map((f) => ({
     id: f.id,
     isHuman: f.isHuman,
+    isLocalPlayer: f.id === localFid,
     name: f.name,
     house: f.house,
     team: f.team,
@@ -795,6 +796,12 @@ export default function App() {
         const w = worldRef.current;
         if (w && gameStateRef.current.status === 'PLAYING') {
           executeMultiplayerCommand(w, factionId, cmd);
+          mpManagerRef.current?.broadcastWorldSnapshot(
+            w,
+            speedMultRef.current as GameSpeedPreset,
+            isSimPausedRef.current,
+            false,
+          );
         }
       },
       onClientMatchStart: (
@@ -876,7 +883,29 @@ export default function App() {
       },
     });
     mpManagerRef.current = mgr;
+    // Host background-tab keepalive: keeps multiplayer simulation & WebRTC sync alive even if Host briefly alt-tabs
+    const bgInterval = window.setInterval(() => {
+      if (
+        mpRoleRef.current === 'host' &&
+        gameStateRef.current.status === 'PLAYING' &&
+        document.hidden &&
+        !isSimPausedRef.current
+      ) {
+        const w = worldRef.current;
+        if (w && w.outcome === 'playing') {
+          updateWorld(w, 0.05, assistOnRef.current, speedMultRef.current);
+          updateWorld(w, 0.05, assistOnRef.current, speedMultRef.current);
+          mpManagerRef.current?.broadcastWorldSnapshot(
+            w,
+            speedMultRef.current as GameSpeedPreset,
+            false,
+            false,
+          );
+        }
+      }
+    }, 100);
     return () => {
+      window.clearInterval(bgInterval);
       mgr.leave(true);
     };
   }, []);
