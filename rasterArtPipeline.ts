@@ -45,6 +45,7 @@ export interface RasterSpriteBank {
   silhouettes: Map<string, HTMLCanvasElement>;
   bakesThisFrame: number;
   bakeMsThisFrame: number;
+  warmupMode: boolean;
 }
 
 export function createRasterSpriteBank(): RasterSpriteBank {
@@ -56,12 +57,15 @@ export function createRasterSpriteBank(): RasterSpriteBank {
     silhouettes: new Map(),
     bakesThisFrame: 0,
     bakeMsThisFrame: 0,
+    warmupMode: true,
   };
 }
 
 function canBakeRaster(bank: RasterSpriteBank, maxCount: number): boolean {
-  if (bank.bakesThisFrame >= maxCount) return false;
-  if (bank.bakesThisFrame > 0 && bank.bakeMsThisFrame >= 3.0) return false;
+  const effectiveMax = bank.warmupMode ? maxCount * 4 : maxCount;
+  const effectiveMs = bank.warmupMode ? 14.0 : 3.0;
+  if (bank.bakesThisFrame >= effectiveMax) return false;
+  if (bank.bakesThisFrame > 0 && bank.bakeMsThisFrame >= effectiveMs) return false;
   return true;
 }
 
@@ -684,7 +688,7 @@ export function getBuildingRasterSprite(
   const cached = lruGet(bank.buildings, key);
   if (cached) return cached;
 
-  if (!canBakeRaster(bank, 2)) return rawImg;
+  if (!canBakeRaster(bank, 2)) return null;
   bank.bakesThisFrame++;
   const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
 
@@ -808,7 +812,7 @@ export function getCleanResourceRaster(
   const cached = lruGet(bank.resources, key);
   if (cached) return cached;
 
-  if (!canBakeRaster(bank, 2)) return rawImg;
+  if (!canBakeRaster(bank, 2)) return null;
   bank.bakesThisFrame++;
   const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
 

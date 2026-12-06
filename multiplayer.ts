@@ -334,6 +334,9 @@ export type MpWireMessage =
       terrainRle: number[];
       elevationRle: number[];
       snap: WorldSyncSnapshot;
+      peers?: MpPeerInfo[];
+      roomTitle?: string;
+      isPublic?: boolean;
     }
   | {type: 'world_snap'; snap: WorldSyncSnapshot}
   | {type: 'cmd'; cmd: MpCommand}
@@ -1911,6 +1914,9 @@ export class MultiplayerManager {
       }
       setLastRoom(this.roomCode);
       this.localSlotIndex = msg.localFactionId;
+      if (msg.peers) this.peers = msg.peers;
+      if (msg.roomTitle !== undefined) this.roomTitle = msg.roomTitle;
+      if (typeof msg.isPublic === 'boolean') this.isPublic = msg.isPublic;
       this.emitStatus();
       this.cb.onClientMatchStart(
         msg.settings,
@@ -2075,6 +2081,9 @@ export class MultiplayerManager {
         terrainRle,
         elevationRle,
         snap,
+        peers: this.peers,
+        roomTitle: this.roomTitle,
+        isPublic: this.isPublic,
       });
     }
     this.schedulePublish();
@@ -2109,6 +2118,9 @@ export class MultiplayerManager {
       terrainRle,
       elevationRle,
       snap,
+      peers: this.peers,
+      roomTitle: this.roomTitle,
+      isPublic: this.isPublic,
     });
   }
 

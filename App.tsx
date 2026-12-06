@@ -1241,10 +1241,16 @@ export default function App() {
   // --- DYNAMIC ISOMETRIC PLAYABLE MAP CAMERA CLAMP & ZOOM RANGE (64×64 TO 400×400 & NON-SQUARE) ---
   const clampCamera = useCallback((w: WorldState) => {
     const minZoom = getDynamicMinZoom(w.mapWidth, w.mapHeight);
+    const rawZoom = Number.isFinite(w.camera.zoom) ? w.camera.zoom : 1;
     w.camera.zoom = Math.max(
       minZoom,
-      Math.min(getConfig('cameraZoomMax'), w.camera.zoom),
+      Math.min(getConfig('cameraZoomMax'), rawZoom),
     );
+    if (!Number.isFinite(w.camera.x) || !Number.isFinite(w.camera.y)) {
+      const center = gridToWorld(w.mapWidth * 0.5, w.mapHeight * 0.5, 0);
+      w.camera.x = center.wx;
+      w.camera.y = center.wy;
+    }
     const g = worldToGrid(w.camera.x, w.camera.y);
     const pad = 0.5;
     const cgx = Math.max(pad, Math.min(w.mapWidth - pad, g.gx));
@@ -2939,6 +2945,16 @@ export default function App() {
   };
 
   const draw = (ctx: CanvasRenderingContext2D, nowMs: number) => {
+    const domCanvas = ctx.canvas;
+    const domW = domCanvas.clientWidth;
+    const domH = domCanvas.clientHeight;
+    if (
+      domW >= 32 &&
+      domH >= 32 &&
+      (domW !== canvasSizeRef.current.w || domH !== canvasSizeRef.current.h)
+    ) {
+      canvasSizeRef.current = {w: domW, h: domH};
+    }
     const viewW = Math.max(1, canvasSizeRef.current.w);
     const viewH = Math.max(1, canvasSizeRef.current.h);
     const maxDpr =

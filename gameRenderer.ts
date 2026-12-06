@@ -746,6 +746,10 @@ export function renderWorld(
   pack.cleansThisFrame = 0;
   pack.rasterBank.bakesThisFrame = 0;
   pack.rasterBank.bakeMsThisFrame = 0;
+  pack.rasterBank.warmupMode =
+    !pack.terrainCache ||
+    pack.terrainCache.terrainVersion !== world.terrainVersion ||
+    pack.terrainCache.chunks.size < 8;
   if (pack.archStampDiplomacyMode !== Boolean(world.diplomacyColors)) {
     pack.archStampCache.clear();
     pack.archStampDiplomacyMode = Boolean(world.diplomacyColors);
@@ -756,6 +760,12 @@ export function renderWorld(
   ctx.fillRect(0, 0, canvasW, canvasH);
 
   const cam = world.camera;
+  if (!Number.isFinite(cam.zoom) || cam.zoom <= 0.05) cam.zoom = 1;
+  if (!Number.isFinite(cam.x) || !Number.isFinite(cam.y)) {
+    const center = gridToWorld(world.mapWidth * 0.5, world.mapHeight * 0.5, 0);
+    cam.x = center.wx;
+    cam.y = center.wy;
+  }
   const shakeX =
     cam.shakeTimer > 0 ? (Math.random() - 0.5) * cam.shakeIntensity * 2 : 0;
   const shakeY =
@@ -1639,7 +1649,9 @@ function drawTerrainFromCache(
     const minCy = Math.max(0, Math.floor(minGy / cs));
     const maxCy = Math.min(Math.floor((h - 1) / cs), Math.floor(maxGy / cs));
     let bakedThisFrame = 0;
-    const maxBakesPerFrame = 2;
+    const isWarmup = cache.chunks.size < 8;
+    const maxBakesPerFrame = isWarmup ? 6 : 2;
+    const bakeBudgetMs = isWarmup ? 12.0 : 3.5;
     const chunkBakeStart = typeof performance !== 'undefined' ? performance.now() : 0;
 
     for (let cy = minCy; cy <= maxCy; cy++) {
@@ -1667,7 +1679,7 @@ function drawTerrainFromCache(
           bakedThisFrame < maxBakesPerFrame &&
           (bakedThisFrame === 0 ||
             typeof performance === 'undefined' ||
-            performance.now() - chunkBakeStart < 3.5)
+            performance.now() - chunkBakeStart < bakeBudgetMs)
         ) {
           const built = bakeTerrainChunk(world, cache, cx, cy);
           if (built) {
