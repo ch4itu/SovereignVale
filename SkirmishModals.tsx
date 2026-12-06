@@ -134,6 +134,157 @@ function getHouseShowcaseAssets(house: HouseId): {
   }
 }
 
+// One-time offscreen cleaner for Home Screen & Almanac sprites:
+// Strips magenta/purple chroma-key cast shadows, grey tiled floor bases & green fringe, then tight-crops!
+const CLEANED_SHOWCASE_CACHE = new Map<string, string>();
+
+function cleanShowcaseSpriteDataUrl(
+  img: HTMLImageElement,
+  stripFloorTile: boolean,
+): string {
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  if (w <= 0 || h <= 0) return img.src;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d', {willReadFrequently: true});
+  if (!ctx) return img.src;
+  ctx.drawImage(img, 0, 0);
+  try {
+    const id = ctx.getImageData(0, 0, w, h);
+    const d = id.data;
+    let minX = w;
+    let minY = h;
+    let maxX = -1;
+    let maxY = -1;
+    for (let y = 0; y < h; y++) {
+      const row = y * w * 4;
+      const inBottomTile = stripFloorTile && y > h * 0.74;
+      const inLower = y > h * 0.54;
+      for (let x = 0; x < w; x++) {
+        const i = row + x * 4;
+        let a = d[i + 3];
+        if (a < 10) {
+          d[i + 3] = 0;
+          continue;
+        }
+        let r = d[i];
+        let g = d[i + 1];
+        let b = d[i + 2];
+        const pink = Math.min(r, b) - g;
+        // Erase magenta/purple cast shadows & pink edges
+        if (pink > 10) {
+          if (
+            (a < 235 && pink > 13) ||
+            (pink > 22 && (r > 65 || b > 65) && g < Math.min(r, b) * 0.76) ||
+            (a < 200 && r > 165 && b > 160 && r + b - g * 2 > 16)
+          ) {
+            d[i + 3] = 0;
+            continue;
+          }
+          const cap = Math.min(255, g + 6);
+          const pull = Math.min(1, (pink - 10) / 18);
+          r = Math.round(r * (1 - pull) + cap * pull);
+          b = Math.round(b * (1 - pull) + cap * pull);
+          if (a < 185 && pink > 18) a = 0;
+        }
+        // Erase translucent pale floor shadows & unit pedestal tile-grids in bottom band
+        const maxC = Math.max(r, g, b);
+        const minC = Math.min(r, g, b);
+        const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+        if (inLower && a < 92 && sat < 0.18) {
+          d[i + 3] = 0;
+          continue;
+        }
+        if (inBottomTile && sat < 0.14 && maxC > 55 && maxC < 185) {
+          // Erase neutral grey isometric pedestal tile under showcase knight/cavalry
+          const distFromCenter = Math.abs(x - w * 0.5) / (w * 0.5);
+          if (y > h * 0.84 || distFromCenter > 0.24) {
+            d[i + 3] = 0;
+            continue;
+          }
+        }
+        // Clean stray cyan outer-corner shadow blobs
+        const cyan = Math.min(g, b) - r;
+        if (y > h * 0.46 && x > w * 0.80 && cyan > 68 && r < 72 && b > 115) {
+          d[i + 3] = 0;
+          continue;
+        }
+        d[i] = r;
+        d[i + 1] = g;
+        d[i + 2] = b;
+        d[i + 3] = a;
+        if (a > 24) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    ctx.putImageData(id, 0, 0);
+    if (maxX > minX && maxY > minY) {
+      const pad = 2;
+      const x0 = Math.max(0, minX - pad);
+      const y0 = Math.max(0, minY - pad);
+      const cw = Math.min(w - x0, maxX - minX + 1 + pad * 2);
+      const ch = Math.min(h - y0, maxY - minY + 1 + pad * 2);
+      const out = document.createElement('canvas');
+      out.width = cw;
+      out.height = ch;
+      const octx = out.getContext('2d');
+      if (octx) {
+        octx.drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch);
+        return out.toDataURL('image/png');
+      }
+    }
+    return c.toDataURL('image/png');
+  } catch {
+    return img.src;
+  }
+}
+
+const CleanedShowcaseImg: React.FC<{
+  src: string;
+  alt?: string;
+  className?: string;
+  stripFloorTile?: boolean;
+}> = ({src, alt = '', className = '', stripFloorTile = false}) => {
+  const cacheKey = `${src}::${stripFloorTile ? 1 : 0}`;
+  const [cleanSrc, setCleanSrc] = useState<string>(
+    () => CLEANED_SHOWCASE_CACHE.get(cacheKey) ?? src,
+  );
+  useEffect(() => {
+    const cached = CLEANED_SHOWCASE_CACHE.get(cacheKey);
+    if (cached) {
+      setCleanSrc(cached);
+      return;
+    }
+    let alive = true;
+    const im = new Image();
+    im.onload = () => {
+      if (!alive) return;
+      const cleaned = cleanShowcaseSpriteDataUrl(im, stripFloorTile);
+      CLEANED_SHOWCASE_CACHE.set(cacheKey, cleaned);
+      setCleanSrc(cleaned);
+    };
+    im.src = src;
+    return () => {
+      alive = false;
+    };
+  }, [src, cacheKey, stripFloorTile]);
+
+  return (
+    <img
+      src={cleanSrc}
+      alt={alt}
+      draggable={false}
+      className={className}
+    />
+  );
+};
+
 const AoeRoyalEmblem: React.FC<{size?: number}> = ({size = 46}) => (
   <svg
     width={size}
@@ -488,7 +639,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                 title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
                 className={`min-w-[40px] min-h-[40px] px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 shadow-lg transition-colors active:scale-95 ${
                   isFullscreen
-                    ? 'bg-[#C89B49] border-[#FEF08A] text-slate-950'
+                    ? 'bg-[#C89B49] border-[#FEF08A] text-[#1A120A]'
                     : 'bg-[#1C1510]/90 hover:bg-[#2C2118] border-[#C89B49]/75 text-[#FDE68A]'
                 }`}>
                 <FullscreenIcon active={isFullscreen} size={15} />
@@ -531,28 +682,28 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
               <button
                 type="button"
                 onClick={() => setMenuView('multiplayer')}
-                className="group relative w-full text-left px-4 py-3.5 rounded-lg bg-gradient-to-r from-[#13262A]/95 via-[#111E24]/95 to-[#12161E]/90 hover:from-[#18353B] hover:via-[#162930] hover:to-[#18202A] border-2 border-[#2DD4BF]/80 hover:border-[#99F6E4] shadow-[0_6px_20px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(94,234,212,0.25)] transition-all active:scale-[0.99] flex items-center gap-3.5">
-                <span className="w-11 h-11 rounded-lg bg-gradient-to-b from-[#0F766E] to-[#115E59] border border-[#5EEAD4]/85 flex items-center justify-center shrink-0 shadow-inner group-hover:scale-105 transition-transform">
-                  <Globe size={22} className="text-[#CCFBF1]" />
+                className="group relative w-full text-left px-4 py-3.5 rounded-lg bg-gradient-to-r from-[#282114]/95 via-[#201A11]/95 to-[#17130D]/92 hover:from-[#362C1B] hover:via-[#2B2216] hover:to-[#201A11] border-2 border-[#C89B49]/90 hover:border-[#F3DFAC] shadow-[0_6px_20px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(232,200,122,0.25)] transition-all active:scale-[0.99] flex items-center gap-3.5">
+                <span className="w-11 h-11 rounded-lg bg-gradient-to-b from-[#7A541C] to-[#4E3410] border border-[#E6C272]/85 flex items-center justify-center shrink-0 shadow-inner group-hover:scale-105 transition-transform">
+                  <Globe size={22} className="text-[#FFF3D1]" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span
-                      className="text-base sm:text-lg font-black tracking-wider text-[#E6FFFA] group-hover:text-[#5EEAD4] transition-colors"
+                      className="text-base sm:text-lg font-black tracking-wider text-[#FFF6DC] group-hover:text-[#F3DFAC] transition-colors"
                       style={{fontFamily: THEME.fontDisplay}}>
                       MULTIPLAYER
                     </span>
-                    <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-[#14B8A6]/25 border border-[#5EEAD4]/60 text-[#5EEAD4]">
+                    <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-[#3B2A14] border border-[#C89B49]/80 text-[#E8C87A]">
                       Online P2P
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-300 truncate">
+                  <div className="text-[11px] text-[#D4C3A6] truncate">
                     Host or Join Friends via Room Code &amp; Invite Link
                   </div>
                 </div>
                 <ChevronRight
                   size={18}
-                  className="text-[#5EEAD4] group-hover:translate-x-0.5 transition-all shrink-0"
+                  className="text-[#E8C87A] group-hover:translate-x-0.5 transition-all shrink-0"
                 />
               </button>
 
@@ -564,7 +715,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                 data-testid="start-button"
                 className="group relative w-full text-left px-4 py-3 rounded-lg bg-gradient-to-r from-[#241B11]/95 via-[#1C160F]/95 to-[#14120F]/90 hover:from-[#332517] hover:via-[#261D13] hover:to-[#1C1812] border border-[#C89B49]/85 hover:border-[#FDE047] shadow-[0_4px_16px_rgba(0,0,0,0.55)] transition-all active:scale-[0.99] flex items-center gap-3.5">
                 <span className="w-10 h-10 rounded-lg bg-gradient-to-b from-[#CA8A04] to-[#854D0E] border border-[#FEF08A]/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <Play size={20} className="text-slate-950 fill-slate-950 ml-0.5" />
+                  <Play size={20} className="text-[#1A120A] fill-slate-950 ml-0.5" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div
@@ -617,7 +768,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                       style={{fontFamily: THEME.fontDisplay}}>
                       GREAT HOUSES
                     </div>
-                    <div className="text-[10px] text-slate-400 truncate">
+                    <div className="text-[10px] text-[#A6947A] truncate">
                       7 Civilizations
                     </div>
                   </div>
@@ -626,14 +777,14 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                   type="button"
                   onClick={onOpenHowToPlay}
                   className="group px-3.5 py-2.5 rounded-lg bg-[#1A1511]/90 hover:bg-[#292018] border border-[#B48A3E]/70 hover:border-[#FDE047] text-left transition-all flex items-center gap-2.5 shadow-md">
-                  <BookOpen size={18} className="text-[#5EEAD4] shrink-0" />
+                  <BookOpen size={18} className="text-[#E8C87A] shrink-0" />
                   <div className="min-w-0">
                     <div
-                      className="text-xs font-black tracking-wider text-[#F6E7C8] group-hover:text-[#5EEAD4]"
+                      className="text-xs font-black tracking-wider text-[#F6E7C8] group-hover:text-[#E8C87A]"
                       style={{fontFamily: THEME.fontDisplay}}>
                       FIELD MANUAL
                     </div>
-                    <div className="text-[10px] text-slate-400 truncate">
+                    <div className="text-[10px] text-[#A6947A] truncate">
                       Hotkeys &amp; Rules
                     </div>
                   </div>
@@ -643,13 +794,13 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
 
             {/* RIGHT COLUMN: AoE2 Illustrated Castle Courtyard & Live Regional Civilization Showcase */}
             <div className="lg:col-span-7 flex flex-col">
-              <div className="relative rounded-xl overflow-hidden border-2 border-[#C89B49] bg-gradient-to-b from-[#1D1610]/95 via-[#15120E]/95 to-[#0F1117]/95 shadow-[0_14px_40px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(254,240,138,0.28)]">
+              <div className="relative rounded-xl overflow-hidden border-2 border-[#C89B49] bg-gradient-to-b from-[#1D1610]/95 via-[#15120E]/95 to-[#120E0A]/95 shadow-[0_14px_40px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(254,240,138,0.28)]">
                 {/* Decorative Corner Brass Rivets */}
                 <span className="absolute top-2 left-2 w-2 h-2 rounded-full bg-[#EAB308]/80 border border-black/60 z-20" />
                 <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#EAB308]/80 border border-black/60 z-20" />
 
                 {/* Painted Citadel & Keep Courtyard Diorama */}
-                <div className="relative h-52 sm:h-64 overflow-hidden bg-gradient-to-b from-[#1A2230] via-[#3A2616] to-[#1D160F] flex items-end justify-center px-4 pb-3">
+                <div className="relative h-52 sm:h-64 overflow-hidden bg-gradient-to-b from-[#231912] via-[#3A2616] to-[#1D160F] flex items-end justify-center px-4 pb-3">
                   {/* Golden sunset glow behind citadel */}
                   <div
                     className="absolute inset-0 pointer-events-none"
@@ -662,24 +813,20 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                   <div className="absolute bottom-0 inset-x-0 h-14 bg-gradient-to-t from-[#120E0A] via-[#1E2417]/80 to-transparent pointer-events-none" />
 
                   {/* Background Keep Hall (left flank) */}
-                  <img
+                  <CleanedShowcaseImg
                     src={showcaseArt.keep}
-                    alt=""
-                    draggable={false}
-                    className="relative z-10 h-28 sm:h-36 object-contain -mr-8 sm:-mr-10 mb-2 opacity-90 drop-shadow-[0_10px_14px_rgba(0,0,0,0.8)] select-none pointer-events-none"
+                    className="relative z-10 h-28 sm:h-36 object-contain -mr-8 sm:-mr-10 mb-2 opacity-95 drop-shadow-[0_10px_14px_rgba(0,0,0,0.8)] select-none pointer-events-none"
                   />
                   {/* Centerpiece Regional Citadel */}
-                  <img
+                  <CleanedShowcaseImg
                     src={showcaseArt.citadel}
                     alt={`${playerHouseDef.name} Citadel`}
-                    draggable={false}
                     className="relative z-10 h-44 sm:h-56 object-contain drop-shadow-[0_14px_22px_rgba(0,0,0,0.9)] select-none pointer-events-none"
                   />
                   {/* Heroic Unique Unit (right foreground) */}
-                  <img
+                  <CleanedShowcaseImg
                     src={showcaseArt.hero}
-                    alt=""
-                    draggable={false}
+                    stripFloorTile
                     className="relative z-10 h-28 sm:h-36 object-contain -ml-7 sm:-ml-9 mb-1 drop-shadow-[0_10px_16px_rgba(0,0,0,0.88)] select-none pointer-events-none"
                   />
 
@@ -729,7 +876,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                             · {playerHouseDef.archetype}
                           </span>
                         </div>
-                        <div className="text-[11px] text-[#5EEAD4] font-semibold">
+                        <div className="text-[11px] text-[#E8C87A] font-semibold">
                           {playerHouseDef.uniqueUnitSummary}
                         </div>
                       </div>
@@ -764,7 +911,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
             <button
               type="button"
               onClick={() => setMenuView('skirmish')}
-              className="text-[11px] font-black text-[#5EEAD4] hover:text-[#99F6E4] uppercase tracking-wider">
+              className="text-[11px] font-black text-[#E8C87A] hover:text-[#FFF3D1] uppercase tracking-wider">
               Customize Match →
             </button>
           </div>
@@ -789,7 +936,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
         <div className="min-h-full flex flex-col items-center p-3 sm:p-5">
           <div
             style={{touchAction: 'pan-y'}}
-            className="m-auto w-full max-w-5xl max-h-[calc(100dvh-20px)] overflow-y-auto flex flex-col bg-gradient-to-b from-[#1B1510] to-[#11131A] border-2 border-[#C89B49] rounded-xl p-3.5 sm:p-5 gap-3 shadow-2xl">
+            className="m-auto w-full max-w-5xl max-h-[calc(100dvh-20px)] overflow-y-auto flex flex-col bg-gradient-to-b from-[#1B1510] to-[#130F0B] border-2 border-[#C89B49] rounded-xl p-3.5 sm:p-5 gap-3 shadow-2xl">
             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#C89B49]/50">
               <div className="flex items-center gap-2.5">
                 <button
@@ -824,7 +971,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                     className={`rounded-xl border-2 p-3 flex flex-col gap-2 transition-colors ${
                       selected
                         ? 'bg-[#221A11] border-[#FDE047] shadow-[0_0_18px_rgba(234,179,8,0.2)]'
-                        : 'bg-[#14161D]/90 border-[#B48A3E]/45 hover:border-[#C89B49]'
+                        : 'bg-[#201912]/92 border-[#B48A3E]/45 hover:border-[#C89B49]'
                     }`}>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
@@ -851,13 +998,13 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                       </span>
                     </div>
 
-                    <div className="h-24 rounded-lg bg-gradient-to-b from-[#1B2230] via-[#2C1E13] to-[#14100C] border border-[#B48A3E]/30 flex items-end justify-center gap-1 px-2 pb-1 overflow-hidden">
-                      <img src={art.keep} alt="" className="h-16 object-contain opacity-90" />
-                      <img src={art.citadel} alt="" className="h-22 max-h-[88px] object-contain" />
-                      <img src={art.hero} alt="" className="h-16 object-contain" />
+                    <div className="h-24 rounded-lg bg-gradient-to-b from-[#231912] via-[#2C1E13] to-[#14100C] border border-[#B48A3E]/30 flex items-end justify-center gap-1 px-2 pb-1 overflow-hidden">
+                      <CleanedShowcaseImg src={art.keep} className="h-16 object-contain opacity-95" />
+                      <CleanedShowcaseImg src={art.citadel} className="h-22 max-h-[88px] object-contain" />
+                      <CleanedShowcaseImg src={art.hero} stripFloorTile className="h-16 object-contain" />
                     </div>
 
-                    <div className="text-[11px] text-[#5EEAD4] font-semibold">
+                    <div className="text-[11px] text-[#E8C87A] font-semibold">
                       {hd.uniqueUnitSummary}
                     </div>
                     <ul className="text-[11px] text-[#E5D7BC] space-y-0.5">
@@ -873,7 +1020,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                       }}
                       className={`mt-auto min-h-[34px] px-3 py-1 rounded-lg text-xs font-black transition-colors ${
                         selected
-                          ? 'bg-[#EAB308] text-slate-950'
+                          ? 'bg-[#EAB308] text-[#1A120A]'
                           : 'bg-[#241B12] hover:bg-[#36281A] border border-[#C89B49]/75 text-[#FEF08A]'
                       }`}>
                       {selected ? 'Selected as Your House' : `Pledge to ${hd.shortName}`}
@@ -903,7 +1050,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
       <div className="min-h-full flex flex-col items-center p-2 sm:p-4">
         <div
           style={{touchAction: 'pan-y'}}
-          className="m-auto w-full max-w-5xl max-h-[calc(100dvh-16px)] overflow-y-auto flex flex-col bg-gradient-to-b from-[#1A1511] via-[#13161E] to-[#10141D] border-2 border-[#C89B49] rounded-xl p-3 sm:p-4 [@media(max-height:450px)]:p-2.5 gap-2.5 [@media(max-height:450px)]:gap-1.5 shadow-[0_14px_45px_rgba(0,0,0,0.82)]">
+          className="m-auto w-full max-w-5xl max-h-[calc(100dvh-16px)] overflow-y-auto flex flex-col bg-gradient-to-b from-[#1A1511] via-[#19130E] to-[#130F0B] border-2 border-[#C89B49] rounded-xl p-3 sm:p-4 [@media(max-height:450px)]:p-2.5 gap-2.5 [@media(max-height:450px)]:gap-1.5 shadow-[0_14px_45px_rgba(0,0,0,0.82)]">
           {/* Header + Primary Dynamic Action Bar (always visible above scroll fold on 800x360!) */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#C89B49]/55">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -942,8 +1089,8 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                 }
                 className={`min-h-[44px] sm:min-h-[48px] px-4 py-2 rounded-lg font-black text-xs sm:text-sm tracking-wide transition-colors flex items-center justify-center gap-1.5 shadow-lg ${
                   formatInfo.isValid && !isMpClient
-                    ? 'bg-[#14B8A6] hover:bg-[#2DD4BF] text-slate-950'
-                    : 'bg-slate-700 text-slate-300 cursor-not-allowed'
+                    ? 'bg-gradient-to-b from-[#9E2B1E] to-[#741C13] hover:from-[#B53526] hover:to-[#8A2318] border border-[#E6C272] text-[#FFF6DC]'
+                    : 'bg-[#362B20] text-[#D4C3A6] cursor-not-allowed'
                 }`}>
                 <Play size={16} />
                 {isMpClient
@@ -955,12 +1102,12 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
               {savedMatch && (
                 <button
                   onClick={onResumeSavedMatch}
-                  className="min-h-[44px] sm:min-h-[48px] bg-[#B48A3E] hover:bg-[#CA9A45] text-slate-950 px-3 py-1.5 rounded-lg font-black text-xs flex flex-col items-start justify-center leading-tight shadow-md transition-colors">
+                  className="min-h-[44px] sm:min-h-[48px] bg-[#B48A3E] hover:bg-[#CA9A45] text-[#1A120A] px-3 py-1.5 rounded-lg font-black text-xs flex flex-col items-start justify-center leading-tight shadow-md transition-colors">
                   <span className="flex items-center gap-1">
                     <RotateCw size={13} />
                     RESUME SAVED
                   </span>
-                  <span className="text-[9px] font-semibold text-slate-900">
+                  <span className="text-[9px] font-semibold text-[#24190E]">
                     {savedMatch.formatLabel} · {MAP_DEFS[savedMatch.mapType].shortName} ({savedMatch.mapWidth}×{savedMatch.mapHeight}) ·{' '}
                     {formatTime(savedMatch.elapsedTime)}
                   </span>
@@ -969,7 +1116,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
               <button
                 type="button"
                 onClick={onOpenHowToPlay}
-                className="min-h-[44px] sm:min-h-[48px] bg-[#1E293B] hover:bg-[#334155] border border-[#B48A3E]/70 text-[#F5E6C8] px-3 py-2 rounded-lg font-bold text-xs transition-colors flex items-center justify-center gap-1.5">
+                className="min-h-[44px] sm:min-h-[48px] bg-[#2E2318] hover:bg-[#3F3122] border border-[#B48A3E]/70 text-[#F5E6C8] px-3 py-2 rounded-lg font-bold text-xs transition-colors flex items-center justify-center gap-1.5">
                 <HelpCircle size={15} />
                 <span className="max-[400px]:hidden">Manual</span>
               </button>
@@ -980,8 +1127,8 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                 title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
                 className={`min-w-[44px] min-h-[44px] sm:min-h-[48px] px-2.5 py-2 rounded-lg border font-bold text-xs transition-colors flex items-center justify-center gap-1.5 active:scale-95 ${
                   isFullscreen
-                    ? 'bg-[#B48A3E] border-[#FEF08A] text-slate-950'
-                    : 'bg-[#1E293B] hover:bg-[#334155] border-[#B48A3E]/70 text-[#FDE68A]'
+                    ? 'bg-[#B48A3E] border-[#FEF08A] text-[#1A120A]'
+                    : 'bg-[#2E2318] hover:bg-[#3F3122] border-[#B48A3E]/70 text-[#FDE68A]'
                 }`}>
                 <FullscreenIcon active={isFullscreen} size={16} />
                 <span className="hidden sm:inline">
@@ -998,10 +1145,10 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
           )}
 
           {/* ONLINE MULTIPLAYER (WEBRTC P2P — ZERO SERVER NEEDED) */}
-          <div className="w-full flex flex-col gap-2 bg-[#0F172A]/90 border border-[#14B8A6]/55 rounded-lg p-2.5">
+          <div className="w-full flex flex-col gap-2 bg-[#1B150F]/90 border border-[#B48A3E]/70 rounded-lg p-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-[#5EEAD4] font-black">
+                <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-[#E8C87A] font-black">
                   <span
                     className={`w-2 h-2 rounded-full ${
                       mpStatus === 'hosting' || mpStatus === 'connected'
@@ -1016,12 +1163,12 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                   Online Multiplayer (P2P)
                 </span>
                 {mpRole !== 'offline' && mpRoomCode && (
-                  <span className="px-2 py-0.5 rounded bg-[#162032] border border-[#EAB308]/70 text-[#FDE047] font-mono text-xs font-black tracking-widest">
+                  <span className="px-2 py-0.5 rounded bg-[#241C14] border border-[#EAB308]/70 text-[#FDE047] font-mono text-xs font-black tracking-widest">
                     ROOM: {mpRoomCode}
                   </span>
                 )}
                 {mpRole !== 'offline' && (
-                  <span className="text-[10px] text-slate-300 font-semibold">
+                  <span className="text-[10px] text-[#D4C3A6] font-semibold">
                     {mpPeers.length} Human{mpPeers.length === 1 ? '' : 's'} Connected
                   </span>
                 )}
@@ -1036,13 +1183,13 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                     placeholder="Your Name"
                     maxLength={18}
                     aria-label="Player Display Name"
-                    className="w-28 sm:w-32 min-h-[34px] rounded bg-[#162032] border border-slate-600 text-[#F5E6C8] text-xs font-semibold px-2 focus:outline-none focus:border-[#5EEAD4]"
+                    className="w-28 sm:w-32 min-h-[34px] rounded bg-[#241C14] border border-[#634F3A] text-[#F5E6C8] text-xs font-semibold px-2 focus:outline-none focus:border-[#E6C272]"
                   />
                   <button
                     type="button"
                     onClick={onMpHostRoom}
                     disabled={mpStatus === 'connecting'}
-                    className="min-h-[34px] px-3 py-1 rounded-lg bg-[#14B8A6]/25 hover:bg-[#14B8A6]/40 border border-[#5EEAD4] text-[#5EEAD4] text-xs font-black transition-colors">
+                    className="min-h-[34px] px-3 py-1 rounded-lg bg-[#3A2916] hover:bg-[#4C361D] border border-[#C89B49] text-[#F3DFAC] text-xs font-black transition-colors">
                     {mpStatus === 'connecting' ? 'Opening...' : 'Host Online Room'}
                   </button>
                   <div className="flex items-center gap-1">
@@ -1053,13 +1200,13 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                       placeholder="Room Code"
                       maxLength={8}
                       aria-label="Room Code to Join"
-                      className="w-24 sm:w-28 min-h-[34px] rounded bg-[#162032] border border-[#B48A3E]/70 text-[#FDE047] font-mono uppercase text-xs font-bold px-2 focus:outline-none focus:border-[#FDE047]"
+                      className="w-24 sm:w-28 min-h-[34px] rounded bg-[#241C14] border border-[#B48A3E]/70 text-[#FDE047] font-mono uppercase text-xs font-bold px-2 focus:outline-none focus:border-[#FDE047]"
                     />
                     <button
                       type="button"
                       onClick={onMpJoinRoom}
                       disabled={mpStatus === 'connecting' || mpJoinCode.trim().length < 4}
-                      className="min-h-[34px] px-3 py-1 rounded-lg bg-[#B48A3E] hover:bg-[#CA9A45] disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 text-xs font-black transition-colors">
+                      className="min-h-[34px] px-3 py-1 rounded-lg bg-[#B48A3E] hover:bg-[#CA9A45] disabled:bg-[#362B20] disabled:text-[#A6947A] text-[#1A120A] text-xs font-black transition-colors">
                       Join
                     </button>
                   </div>
@@ -1070,7 +1217,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                     <button
                       type="button"
                       onClick={handleCopyInvite}
-                      className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#B48A3E] hover:bg-[#CA9A45] text-slate-950 text-xs font-black transition-colors">
+                      className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#B48A3E] hover:bg-[#CA9A45] text-[#1A120A] text-xs font-black transition-colors">
                       {copiedNotice ? 'Copied!' : 'Copy Invite Link'}
                     </button>
                   )}
@@ -1091,17 +1238,17 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
             )}
 
             {mpRole !== 'offline' && (
-              <div className="flex flex-col gap-1.5 pt-1 border-t border-slate-700/60">
-                <div className="max-h-20 overflow-y-auto flex flex-col gap-0.5 text-[11px] bg-[#0B111C] rounded px-2 py-1 border border-slate-800">
+              <div className="flex flex-col gap-1.5 pt-1 border-t border-[#4D3D2D]/60">
+                <div className="max-h-20 overflow-y-auto flex flex-col gap-0.5 text-[11px] bg-[#130E0A] rounded px-2 py-1 border border-[#3A2E22]">
                   {mpChat.length === 0 ? (
-                    <span className="text-slate-500 italic">Lobby chat ready — say hello!</span>
+                    <span className="text-[#84735D] italic">Lobby chat ready — say hello!</span>
                   ) : (
                     mpChat.slice(-6).map((c) => (
                       <div key={c.id} className="leading-snug">
                         <span className="font-bold" style={{color: c.color}}>
                           {c.sender}:
                         </span>{' '}
-                        <span className="text-slate-200">{c.text}</span>
+                        <span className="text-[#EAE0CC]">{c.text}</span>
                       </div>
                     ))
                   )}
@@ -1113,11 +1260,11 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                     onChange={(e) => setChatDraft(e.target.value)}
                     placeholder="Type a message to the lobby..."
                     maxLength={180}
-                    className="flex-1 min-h-[30px] rounded bg-[#162032] border border-slate-700 text-[#F5E6C8] text-xs px-2 focus:outline-none focus:border-[#5EEAD4]"
+                    className="flex-1 min-h-[30px] rounded bg-[#241C14] border border-[#4D3D2D] text-[#F5E6C8] text-xs px-2 focus:outline-none focus:border-[#E6C272]"
                   />
                   <button
                     type="submit"
-                    className="min-h-[30px] px-3 rounded bg-[#1E293B] hover:bg-[#334155] border border-[#B48A3E]/60 text-[#FDE68A] text-xs font-bold">
+                    className="min-h-[30px] px-3 rounded bg-[#2E2318] hover:bg-[#3F3122] border border-[#B48A3E]/60 text-[#FDE68A] text-xs font-bold">
                     Send
                   </button>
                 </form>
@@ -1126,7 +1273,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
           </div>
 
           {/* MULTI-FACTION SLOTS TABLE (2 TO 6 SLOTS) + QUICK FORMAT PRESETS */}
-          <div className="w-full flex flex-col gap-2 bg-[#0F172A]/80 border border-[#B48A3E]/50 rounded-lg p-2.5">
+          <div className="w-full flex flex-col gap-2 bg-[#1B150F]/80 border border-[#B48A3E]/50 rounded-lg p-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[10px] uppercase tracking-widest text-[#B48A3E] font-bold">
@@ -1142,8 +1289,8 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                         onClick={() => handleApplyFormatPreset(preset.id)}
                         className={`min-h-[30px] px-2 py-0.5 rounded border text-[10px] font-bold transition-colors ${
                           active
-                            ? 'bg-[#B48A3E] border-[#FEF08A] text-slate-950'
-                            : 'bg-[#162032] border-slate-700 text-slate-200 hover:border-[#B48A3E]'
+                            ? 'bg-[#B48A3E] border-[#FEF08A] text-[#1A120A]'
+                            : 'bg-[#241C14] border-[#4D3D2D] text-[#EAE0CC] hover:border-[#B48A3E]'
                         }`}>
                         {preset.label}
                       </button>
@@ -1158,8 +1305,8 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                   onClick={() => onUpdateSettings({lockTeams: !settings.lockTeams})}
                   className={`min-h-[30px] px-2 py-0.5 rounded border text-[10px] font-bold ${
                     settings.lockTeams
-                      ? 'bg-[#14B8A6]/20 border-[#5EEAD4] text-[#5EEAD4]'
-                      : 'bg-[#162032] border-slate-600 text-slate-300'
+                      ? 'bg-[#352817] border-[#C89B49] text-[#F3DFAC]'
+                      : 'bg-[#241C14] border-[#634F3A] text-[#D4C3A6]'
                   }`}>
                   Lock Teams: {settings.lockTeams ? 'On' : 'Off'}
                 </button>
@@ -1169,8 +1316,8 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                   disabled={slots.length >= 6}
                   className={`min-h-[32px] px-2.5 py-1 rounded-lg border text-[10px] sm:text-xs font-bold transition-colors ${
                     slots.length < 6
-                      ? 'bg-[#14B8A6]/25 hover:bg-[#14B8A6]/40 border-[#5EEAD4] text-[#5EEAD4]'
-                      : 'bg-slate-800 border-slate-700 text-slate-500 cursor-not-allowed'
+                      ? 'bg-[#3A2916] hover:bg-[#4C361D] border-[#C89B49] text-[#F3DFAC]'
+                      : 'bg-[#261E16] border-[#4D3D2D] text-[#84735D] cursor-not-allowed'
                   }`}>
                   + Add AI Player
                 </button>
@@ -1189,8 +1336,8 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                 return (
                   <div
                     key={idx}
-                    className={`flex flex-wrap lg:flex-nowrap items-center gap-1.5 bg-[#162032] border rounded-lg px-2 py-1.5 ${
-                      isMySlot && mpRole !== 'offline' ? 'ring-1 ring-[#5EEAD4]' : ''
+                    className={`flex flex-wrap lg:flex-nowrap items-center gap-1.5 bg-[#241C14] border rounded-lg px-2 py-1.5 ${
+                      isMySlot && mpRole !== 'offline' ? 'ring-1 ring-[#E6C272]' : ''
                     }`}
                     style={{borderColor: `${colDef.primary}70`}}>
                     {/* Slot Identity + Crest */}
@@ -1217,7 +1364,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                         onChange={(e) =>
                           handleSlotHouseChange(idx, e.target.value as HouseId)
                         }
-                        className="flex-1 min-w-[116px] min-h-[34px] rounded bg-[#0F172A] border border-slate-600 disabled:opacity-60 text-[#F5E6C8] text-xs font-semibold px-2">
+                        className="flex-1 min-w-[116px] min-h-[34px] rounded bg-[#1B150F] border border-[#634F3A] disabled:opacity-60 text-[#F5E6C8] text-xs font-semibold px-2">
                         {HOUSE_ORDER.map((hid) => (
                           <option key={hid} value={hid}>
                             {HOUSE_DEFS[hid].name} ({ARCH_SET_DEFS[HOUSE_DEFS[hid].archSet].shortName})
@@ -1253,7 +1400,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                           raw === 'FFA' ? 'FFA' : (Number(raw) as TeamId),
                         );
                       }}
-                      className="min-w-[82px] min-h-[34px] rounded bg-[#0F172A] border border-[#B48A3E]/60 disabled:opacity-60 text-[#FDE68A] text-xs font-bold px-2">
+                      className="min-w-[82px] min-h-[34px] rounded bg-[#1B150F] border border-[#B48A3E]/60 disabled:opacity-60 text-[#FDE68A] text-xs font-bold px-2">
                       {TEAM_OPTIONS.map((t) => (
                         <option key={String(t)} value={String(t)}>
                           {t === 'FFA' ? 'FFA' : `Team ${t}`}
@@ -1263,7 +1410,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
 
                     {/* AI Difficulty (or Human badge) */}
                     {slot.isHuman ? (
-                      <div className="min-w-[88px] min-h-[34px] rounded bg-[#0F172A]/70 border border-[#14B8A6]/40 text-[#5EEAD4] text-[10px] font-bold px-2 flex items-center justify-center uppercase tracking-wider">
+                      <div className="min-w-[88px] min-h-[34px] rounded bg-[#1B150F]/70 border border-[#B48A3E]/55 text-[#E8C87A] text-[10px] font-bold px-2 flex items-center justify-center uppercase tracking-wider">
                         {mpRole === 'offline'
                           ? 'Commander'
                           : idx === 0
@@ -1283,7 +1430,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                             e.target.value as SlotDifficulty,
                           )
                         }
-                        className="min-w-[88px] min-h-[34px] rounded bg-[#0F172A] border border-slate-600 disabled:opacity-60 text-slate-200 text-xs font-semibold px-2">
+                        className="min-w-[88px] min-h-[34px] rounded bg-[#1B150F] border border-[#634F3A] disabled:opacity-60 text-[#EAE0CC] text-xs font-semibold px-2">
                         <option value="easy">Easy</option>
                         <option value="moderate">Moderate</option>
                         <option value="hard">Hard</option>
@@ -1291,7 +1438,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                     )}
 
                     {/* 6 Unique Banner Color Swatches (auto-swaps with any slot holding that color!) */}
-                    <div className="flex items-center gap-1 bg-[#0F172A]/80 border border-slate-700 rounded px-1.5 py-1 shrink-0">
+                    <div className="flex items-center gap-1 bg-[#1B150F]/80 border border-[#4D3D2D] rounded px-1.5 py-1 shrink-0">
                       {BANNER_COLOR_ORDER.map((cid) => {
                         const c = TEAM_COLOR_DEFS[cid];
                         const active = slot.color === cid;
@@ -1331,8 +1478,8 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
             </div>
 
             {/* Active Player House Bonus & Regional Architecture Summary Strip */}
-            <div className="bg-[#162032] border border-[#B48A3E]/40 rounded px-2.5 py-1.5 text-[10px] text-slate-200 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-              <span className="font-bold text-[#5EEAD4]">
+            <div className="bg-[#241C14] border border-[#B48A3E]/40 rounded px-2.5 py-1.5 text-[10px] text-[#EAE0CC] flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <span className="font-bold text-[#E8C87A]">
                 Your House — {HOUSE_DEFS[playerHouse].name}
               </span>
               {(() => {
@@ -1361,7 +1508,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
           {/* TWO-COLUMN SKIRMISH CONFIGURATION GRID */}
           <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-3">
             {/* LEFT COLUMN: GAME MODE, MAP & MAP SIZE */}
-            <div className="flex flex-col gap-2.5 bg-[#0F172A]/70 border border-slate-700/80 rounded-lg p-2.5">
+            <div className="flex flex-col gap-2.5 bg-[#1B150F]/70 border border-[#4D3D2D]/80 rounded-lg p-2.5">
               {/* Game Mode Presets */}
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between text-[10px]">
@@ -1382,15 +1529,15 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                         onClick={() => onSelectGameModePreset(gmId)}
                         className={`min-h-[38px] px-1.5 py-1 rounded-lg border text-center flex flex-col items-center justify-center transition-colors ${
                           active
-                            ? 'bg-[#B48A3E] border-[#FEF08A] text-slate-950 font-black'
-                            : 'bg-[#162032] border-slate-700 text-slate-200 hover:border-[#B48A3E]'
+                            ? 'bg-[#B48A3E] border-[#FEF08A] text-[#1A120A] font-black'
+                            : 'bg-[#241C14] border-[#4D3D2D] text-[#EAE0CC] hover:border-[#B48A3E]'
                         }`}>
                         <span className="text-[10px] font-bold leading-tight truncate w-full">
                           {gm.shortName}
                         </span>
                         <span
                           className={`text-[8px] leading-none truncate w-full ${
-                            active ? 'text-slate-900 font-semibold' : 'text-slate-400'
+                            active ? 'text-[#24190E] font-semibold' : 'text-[#A6947A]'
                           }`}>
                           {gm.tag}
                         </span>
@@ -1398,7 +1545,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                     );
                   })}
                 </div>
-                <div className="text-[10px] text-slate-300 bg-[#162032] border border-slate-700/70 rounded px-2 py-1">
+                <div className="text-[10px] text-[#D4C3A6] bg-[#241C14] border border-[#4D3D2D]/70 rounded px-2 py-1">
                   {GAME_MODE_DEFS[settings.gameMode].description}
                 </div>
               </div>
@@ -1409,7 +1556,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                   <span className="uppercase tracking-widest text-[#B48A3E] font-bold">
                     Battlefield Map
                   </span>
-                  <span className="text-[#5EEAD4] font-semibold">
+                  <span className="text-[#E8C87A] font-semibold">
                     {MAP_DEFS[settings.mapType].name} · {MAP_DEFS[settings.mapType].tag}
                   </span>
                 </div>
@@ -1424,19 +1571,19 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                         className={`min-h-[36px] px-1.5 py-1 rounded-lg border text-center flex flex-col items-center justify-center transition-colors ${
                           active
                             ? 'bg-[#B48A3E]/30 border-[#FDE68A] text-[#FEF3C7]'
-                            : 'bg-[#162032] border-slate-700 text-slate-300 hover:border-[#B48A3E]'
+                            : 'bg-[#241C14] border-[#4D3D2D] text-[#D4C3A6] hover:border-[#B48A3E]'
                         }`}>
                         <span className="text-[10px] font-bold leading-tight truncate w-full">
                           {mDef.shortName}
                         </span>
-                        <span className="text-[8px] text-slate-400 leading-none truncate w-full">
+                        <span className="text-[8px] text-[#A6947A] leading-none truncate w-full">
                           {mDef.tag}
                         </span>
                       </button>
                     );
                   })}
                 </div>
-                <div className="text-[10px] text-slate-300 bg-[#162032] border border-slate-700/70 rounded px-2 py-1">
+                <div className="text-[10px] text-[#D4C3A6] bg-[#241C14] border border-[#4D3D2D]/70 rounded px-2 py-1">
                   {MAP_DEFS[settings.mapType].description}
                 </div>
               </div>
@@ -1447,7 +1594,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                   <span className="uppercase tracking-widest text-[#B48A3E] font-bold">
                     Map Size
                   </span>
-                  <span className="text-[#5EEAD4] font-bold truncate">
+                  <span className="text-[#E8C87A] font-bold truncate">
                     {MAP_SIZE_PRESETS[settings.mapSizePreset].name} • {settings.mapWidth}×{settings.mapHeight}
                   </span>
                 </div>
@@ -1480,13 +1627,13 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                         }}
                         className={`min-h-[38px] px-1 py-1 rounded-lg border text-center flex flex-col items-center justify-center transition-colors ${
                           active
-                            ? 'bg-[#14B8A6]/25 border-[#5EEAD4] text-white'
-                            : 'bg-[#162032] border-slate-700 text-slate-300 hover:border-[#B48A3E]'
+                            ? 'bg-[#8F261A]/25 border-[#C89B49] text-white'
+                            : 'bg-[#241C14] border-[#4D3D2D] text-[#D4C3A6] hover:border-[#B48A3E]'
                         }`}>
                         <span className="text-[10px] font-bold leading-tight truncate w-full">
                           {def.name}
                         </span>
-                        <span className="text-[8px] text-slate-300 leading-none">
+                        <span className="text-[8px] text-[#D4C3A6] leading-none">
                           {tileSub}
                         </span>
                       </button>
@@ -1495,17 +1642,17 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                 </div>
 
                 {settings.mapSizePreset === 'custom' && (
-                  <div className="bg-[#162032] border border-[#5EEAD4]/60 rounded-lg p-2 flex flex-col gap-1.5">
+                  <div className="bg-[#241C14] border border-[#C89B49]/60 rounded-lg p-2 flex flex-col gap-1.5">
                     <div className="flex items-center justify-between text-[10px]">
                       <span className="font-bold text-[#FDE68A]">
                         Custom Grid (64–400)
                       </span>
-                      <span className="font-mono font-bold text-[#5EEAD4]">
+                      <span className="font-mono font-bold text-[#E8C87A]">
                         {settings.customMapWidth} × {settings.customMapHeight} ({(settings.customMapWidth * settings.customMapHeight).toLocaleString()} tiles)
                       </span>
                     </div>
                     <div className="flex items-center gap-2 text-[10px]">
-                      <span className="w-11 text-slate-300 font-semibold">Width</span>
+                      <span className="w-11 text-[#D4C3A6] font-semibold">Width</span>
                       <input
                         type="range"
                         aria-label="Custom Map Width"
@@ -1522,14 +1669,14 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                             mapHeight: settings.customMapHeight,
                           });
                         }}
-                        className="flex-1 accent-[#14B8A6]"
+                        className="flex-1 accent-[#C89B49]"
                       />
                       <span className="w-8 text-right font-mono font-bold text-[#F5E6C8]">
                         {settings.customMapWidth}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 text-[10px]">
-                      <span className="w-11 text-slate-300 font-semibold">Height</span>
+                      <span className="w-11 text-[#D4C3A6] font-semibold">Height</span>
                       <input
                         type="range"
                         aria-label="Custom Map Height"
@@ -1558,7 +1705,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
             </div>
 
             {/* RIGHT COLUMN: REVEAL, RESOURCES, ERAS, POP, SPEED, VICTORY, TREATY & MODIFIERS */}
-            <div className="flex flex-col gap-2.5 bg-[#0F172A]/70 border border-slate-700/80 rounded-lg p-2.5">
+            <div className="flex flex-col gap-2.5 bg-[#1B150F]/70 border border-[#4D3D2D]/80 rounded-lg p-2.5">
               {/* Reveal Map (3 modes) */}
               <div className="flex flex-col gap-1">
                 <span className="text-[10px] uppercase tracking-widest text-[#B48A3E] font-bold">
@@ -1579,11 +1726,11 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                         onClick={() => onUpdateSettings({revealMode: mode})}
                         className={`min-h-[38px] px-1.5 py-1 rounded-lg border text-center flex flex-col items-center justify-center ${
                           active
-                            ? 'bg-[#14B8A6]/25 border-[#5EEAD4] text-white'
-                            : 'bg-[#162032] border-slate-700 text-slate-300 hover:border-[#B48A3E]'
+                            ? 'bg-[#8F261A]/25 border-[#C89B49] text-white'
+                            : 'bg-[#241C14] border-[#4D3D2D] text-[#D4C3A6] hover:border-[#B48A3E]'
                         }`}>
                         <span className="text-[10px] font-bold">{label}</span>
-                        <span className="text-[8px] text-slate-400">{sub}</span>
+                        <span className="text-[8px] text-[#A6947A]">{sub}</span>
                       </button>
                     );
                   })}
@@ -1619,8 +1766,8 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                         }
                         className={`min-h-[34px] px-1 rounded-lg border text-[9px] sm:text-[10px] font-bold truncate ${
                           active
-                            ? 'bg-[#B48A3E] border-[#FDE68A] text-slate-950'
-                            : 'bg-[#162032] border-slate-700 text-slate-300 hover:border-[#B48A3E]'
+                            ? 'bg-[#B48A3E] border-[#FDE68A] text-[#1A120A]'
+                            : 'bg-[#241C14] border-[#4D3D2D] text-[#D4C3A6] hover:border-[#B48A3E]'
                         }`}>
                         {STARTING_RESOURCES_DEFS[preset].name}
                       </button>
@@ -1645,7 +1792,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                           : (Number(raw) as EraIndex),
                       );
                     }}
-                    className="min-h-[36px] rounded-lg bg-[#162032] border border-slate-600 text-[#F5E6C8] text-xs font-semibold px-2">
+                    className="min-h-[36px] rounded-lg bg-[#241C14] border border-[#634F3A] text-[#F5E6C8] text-xs font-semibold px-2">
                     <option value="0">Settlement Era (I)</option>
                     <option value="1">Frontier Era (II)</option>
                     <option value="2">Bastion Era (III)</option>
@@ -1662,7 +1809,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                     onChange={(e) =>
                       handleEndingEraChange(Number(e.target.value) as EraIndex)
                     }
-                    className="min-h-[36px] rounded-lg bg-[#162032] border border-slate-600 text-[#F5E6C8] text-xs font-semibold px-2">
+                    className="min-h-[36px] rounded-lg bg-[#241C14] border border-[#634F3A] text-[#F5E6C8] text-xs font-semibold px-2">
                     {([0, 1, 2, 3] as EraIndex[]).map((eraIdx) => (
                       <option
                         key={eraIdx}
@@ -1688,8 +1835,8 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                         onClick={() => onUpdateSettings({popCap: cap})}
                         className={`min-h-[32px] rounded border text-[10px] font-bold ${
                           settings.popCap === cap
-                            ? 'bg-[#14B8A6] border-[#5EEAD4] text-slate-950'
-                            : 'bg-[#162032] border-slate-700 text-slate-300 hover:border-[#B48A3E]'
+                            ? 'bg-[#8F261A] border-[#C89B49] text-[#1A120A]'
+                            : 'bg-[#241C14] border-[#4D3D2D] text-[#D4C3A6] hover:border-[#B48A3E]'
                         }`}>
                         {cap}
                       </button>
@@ -1707,8 +1854,8 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                         onClick={() => onUpdateSettings({gameSpeed: spd})}
                         className={`min-h-[32px] px-1 rounded border text-[9px] sm:text-[10px] font-bold leading-tight ${
                           settings.gameSpeed === spd
-                            ? 'bg-[#B48A3E] border-[#FDE68A] text-slate-950'
-                            : 'bg-[#162032] border-slate-700 text-slate-300 hover:border-[#B48A3E]'
+                            ? 'bg-[#B48A3E] border-[#FDE68A] text-[#1A120A]'
+                            : 'bg-[#241C14] border-[#4D3D2D] text-[#D4C3A6] hover:border-[#B48A3E]'
                         }`}>
                         {GAME_SPEED_LABELS[spd]}
                       </button>
@@ -1748,15 +1895,15 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                         }
                         className={`min-h-[34px] px-1 rounded-lg border text-[9px] sm:text-[10px] font-bold truncate ${
                           active
-                            ? 'bg-[#B48A3E] border-[#FDE68A] text-slate-950'
-                            : 'bg-[#162032] border-slate-700 text-slate-300 hover:border-[#B48A3E]'
+                            ? 'bg-[#B48A3E] border-[#FDE68A] text-[#1A120A]'
+                            : 'bg-[#241C14] border-[#4D3D2D] text-[#D4C3A6] hover:border-[#B48A3E]'
                         }`}>
                         {VICTORY_DEFS[vc].shortName}
                       </button>
                     );
                   })}
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-1 bg-[#162032] border border-slate-700/80 rounded px-2 py-1 text-[10px] text-slate-300">
+                <div className="flex flex-wrap items-center justify-between gap-1 bg-[#241C14] border border-[#4D3D2D]/80 rounded px-2 py-1 text-[10px] text-[#D4C3A6]">
                   <span className="flex-1 min-w-[140px]">
                     {VICTORY_DEFS[settings.victoryCondition].description}
                   </span>
@@ -1770,8 +1917,8 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                           }
                           className={`px-2 py-0.5 rounded border text-[10px] font-bold ${
                             settings.timeLimitMinutes === mins
-                              ? 'bg-[#14B8A6] border-[#5EEAD4] text-slate-950'
-                              : 'bg-[#0F172A] border-slate-600 text-slate-200'
+                              ? 'bg-[#8F261A] border-[#C89B49] text-[#1A120A]'
+                              : 'bg-[#1B150F] border-[#634F3A] text-[#EAE0CC]'
                           }`}>
                           {mins}m
                         </button>
@@ -1787,7 +1934,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                   <span className="uppercase tracking-widest text-[#B48A3E] font-bold">
                     Treaty Length
                   </span>
-                  <span className="text-slate-400">
+                  <span className="text-[#A6947A]">
                     {settings.treatyMinutes === 0
                       ? 'Open War from 0:00'
                       : `${settings.treatyMinutes}m peaceful boom`}
@@ -1800,8 +1947,8 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                       onClick={() => onUpdateSettings({treatyMinutes: mins})}
                       className={`min-h-[34px] rounded-lg border text-[10px] font-bold ${
                         settings.treatyMinutes === mins
-                          ? 'bg-[#14B8A6]/25 border-[#5EEAD4] text-[#5EEAD4]'
-                          : 'bg-[#162032] border-slate-700 text-slate-300 hover:border-[#B48A3E]'
+                          ? 'bg-[#8F261A]/25 border-[#C89B49] text-[#E8C87A]'
+                          : 'bg-[#241C14] border-[#4D3D2D] text-[#D4C3A6] hover:border-[#B48A3E]'
                       }`}>
                       {mins === 0 ? 'None' : `${mins} min`}
                     </button>
@@ -1810,7 +1957,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
               </div>
 
               {/* Gameplay Modifiers Toggles */}
-              <div className="flex flex-col gap-1 pt-1 border-t border-slate-800">
+              <div className="flex flex-col gap-1 pt-1 border-t border-[#3A2E22]">
                 <span className="text-[10px] uppercase tracking-widest text-[#B48A3E] font-bold">
                   Gameplay Modifiers
                 </span>
@@ -1821,11 +1968,11 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                     }
                     className={`min-h-[40px] px-2 py-1 rounded-lg border text-left flex flex-col justify-center ${
                       settings.allTechs
-                        ? 'bg-[#14B8A6]/25 border-[#5EEAD4] text-white'
-                        : 'bg-[#162032] border-slate-700 text-slate-300 hover:border-[#B48A3E]'
+                        ? 'bg-[#8F261A]/25 border-[#C89B49] text-white'
+                        : 'bg-[#241C14] border-[#4D3D2D] text-[#D4C3A6] hover:border-[#B48A3E]'
                     }`}>
                     <span className="text-[10px] font-bold">All Techs</span>
-                    <span className="text-[8px] text-slate-400">
+                    <span className="text-[8px] text-[#A6947A]">
                       {settings.allTechs ? 'ON · All Uniques' : 'OFF · House Only'}
                     </span>
                   </button>
@@ -1836,10 +1983,10 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                     className={`min-h-[40px] px-2 py-1 rounded-lg border text-left flex flex-col justify-center ${
                       settings.turboMode
                         ? 'bg-[#B48A3E]/35 border-[#FDE68A] text-[#FEF08A]'
-                        : 'bg-[#162032] border-slate-700 text-slate-300 hover:border-[#B48A3E]'
+                        : 'bg-[#241C14] border-[#4D3D2D] text-[#D4C3A6] hover:border-[#B48A3E]'
                     }`}>
                     <span className="text-[10px] font-bold">Turbo Mode</span>
-                    <span className="text-[8px] text-slate-400">
+                    <span className="text-[8px] text-[#A6947A]">
                       {settings.turboMode ? 'ON · 2.5× Speed' : 'OFF · Standard'}
                     </span>
                   </button>
@@ -1850,10 +1997,10 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                     className={`min-h-[40px] px-2 py-1 rounded-lg border text-left flex flex-col justify-center ${
                       settings.allowCheats
                         ? 'bg-purple-600/30 border-purple-300 text-purple-100'
-                        : 'bg-[#162032] border-slate-700 text-slate-300 hover:border-[#B48A3E]'
+                        : 'bg-[#241C14] border-[#4D3D2D] text-[#D4C3A6] hover:border-[#B48A3E]'
                     }`}>
                     <span className="text-[10px] font-bold">Allow Cheats</span>
-                    <span className="text-[8px] text-slate-400">
+                    <span className="text-[8px] text-[#A6947A]">
                       {settings.allowCheats ? 'ON · Console' : 'OFF · Fair Play'}
                     </span>
                   </button>
@@ -1864,7 +2011,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
 
           {/* BOTTOM LAUNCH BAR WITH DYNAMIC PLAY BUTTON LABEL */}
           <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-2 pt-2 border-t border-[#B48A3E]/50">
-            <div className="text-[11px] text-slate-300 text-center sm:text-left">
+            <div className="text-[11px] text-[#D4C3A6] text-center sm:text-left">
               {formatInfo.isValid ? (
                 <span>
                   Ready:{' '}
@@ -1872,7 +2019,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                     {formatInfo.modeLabel} ({formatInfo.formatLabel})
                   </span>{' '}
                   on{' '}
-                  <span className="font-bold text-[#5EEAD4]">
+                  <span className="font-bold text-[#E8C87A]">
                     {MAP_DEFS[settings.mapType].name}
                   </span>{' '}
                   ({settings.mapWidth}×{settings.mapHeight})
@@ -1888,8 +2035,8 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
               disabled={!formatInfo.isValid}
               className={`w-full sm:w-auto min-h-[48px] px-6 py-2 rounded-lg font-black text-sm tracking-wide transition-colors flex items-center justify-center gap-2 shadow-lg ${
                 formatInfo.isValid
-                  ? 'bg-[#14B8A6] hover:bg-[#2DD4BF] text-slate-950'
-                  : 'bg-slate-700 text-slate-400 cursor-not-allowed'
+                  ? 'bg-gradient-to-b from-[#9E2B1E] to-[#741C13] hover:from-[#B53526] hover:to-[#8A2318] border border-[#E6C272] text-[#FFF6DC]'
+                  : 'bg-[#362B20] text-[#A6947A] cursor-not-allowed'
               }`}>
               <Play size={17} />
               {formatInfo.playButtonLabel}
@@ -1949,7 +2096,7 @@ export const CheatConsolePanel: React.FC<CheatConsoleProps> = ({
   };
 
   return (
-    <div className="absolute top-12 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-md bg-[#0F172A]/95 border-2 border-[#B48A3E] rounded-xl p-3 shadow-2xl text-[#F5E6C8] flex flex-col gap-2">
+    <div className="absolute top-12 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-md bg-[#1B150F]/95 border-2 border-[#B48A3E] rounded-xl p-3 shadow-2xl text-[#F5E6C8] flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <Sparkles size={15} className="text-[#EAB308]" />
@@ -1962,7 +2109,7 @@ export const CheatConsolePanel: React.FC<CheatConsoleProps> = ({
         <button
           onClick={onClose}
           aria-label="Close Cheat Console"
-          className="w-8 h-8 rounded bg-[#1E293B] hover:bg-slate-700 border border-slate-600 flex items-center justify-center text-white">
+          className="w-8 h-8 rounded bg-[#2E2318] hover:bg-[#362B20] border border-[#634F3A] flex items-center justify-center text-white">
           <X size={15} />
         </button>
       </div>
@@ -1979,11 +2126,11 @@ export const CheatConsolePanel: React.FC<CheatConsoleProps> = ({
           onChange={(e) => setInputVal(e.target.value)}
           placeholder="Type command (e.g. ironchariot, feast)..."
           autoFocus
-          className="flex-1 min-w-0 min-h-[38px] px-2.5 py-1 rounded-lg bg-[#162032] border border-[#B48A3E]/70 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#5EEAD4]"
+          className="flex-1 min-w-0 min-h-[38px] px-2.5 py-1 rounded-lg bg-[#241C14] border border-[#B48A3E]/70 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#E6C272]"
         />
         <button
           type="submit"
-          className="min-h-[38px] px-3 rounded-lg bg-[#14B8A6] hover:bg-[#2DD4BF] text-slate-950 font-black text-xs shrink-0">
+          className="min-h-[38px] px-3 rounded-lg bg-gradient-to-b from-[#9E2B1E] to-[#741C13] hover:from-[#B53526] hover:to-[#8A2318] border border-[#E6C272] text-[#FFF6DC] font-black text-xs shrink-0">
           Run
         </button>
       </form>
@@ -2002,15 +2149,15 @@ export const CheatConsolePanel: React.FC<CheatConsoleProps> = ({
               onClick={() => runCommand(item.cmd)}
               className={`min-h-[36px] px-1.5 py-1 rounded-lg border text-left flex flex-col justify-center transition-colors active:scale-95 ${
                 isActive
-                  ? 'bg-[#B48A3E] border-[#FEF08A] text-slate-950'
-                  : 'bg-[#162032] hover:bg-[#1E293B] border-slate-700 text-[#F5E6C8]'
+                  ? 'bg-[#B48A3E] border-[#FEF08A] text-[#1A120A]'
+                  : 'bg-[#241C14] hover:bg-[#2E2318] border-[#4D3D2D] text-[#F5E6C8]'
               }`}>
               <span className="text-[10px] font-bold leading-tight truncate">
                 {item.label}
               </span>
               <span
                 className={`text-[8px] leading-none truncate ${
-                  isActive ? 'text-slate-900 font-semibold' : 'text-slate-400'
+                  isActive ? 'text-[#24190E] font-semibold' : 'text-[#A6947A]'
                 }`}>
                 {item.sub}
               </span>
@@ -2118,7 +2265,7 @@ export const PauseOptionsModal: React.FC<PauseOptionsModalProps> = ({
     <MenuOverlay tone="neutral" zIndex={45}>
       <div
         style={{touchAction: 'pan-y'}}
-        className="w-full max-w-md max-h-[calc(100dvh-16px)] overflow-y-auto flex flex-col items-center bg-[#111827] border-2 border-[#B48A3E] rounded-xl p-4 [@media(max-height:450px)]:p-2.5 gap-2.5 [@media(max-height:450px)]:gap-1.5 shadow-2xl">
+        className="w-full max-w-md max-h-[calc(100dvh-16px)] overflow-y-auto flex flex-col items-center bg-[#1A140E] border-2 border-[#B48A3E] rounded-xl p-4 [@media(max-height:450px)]:p-2.5 gap-2.5 [@media(max-height:450px)]:gap-1.5 shadow-2xl">
         <div className="w-full flex flex-col items-center gap-1">
           <div className="flex items-center gap-2">
             <Settings size={18} className="text-[#EAB308]" />
@@ -2128,7 +2275,7 @@ export const PauseOptionsModal: React.FC<PauseOptionsModalProps> = ({
               OPTIONS &amp; PAUSE
             </h2>
           </div>
-          <div className="px-2.5 py-0.5 rounded-full bg-[#162032] border border-[#B48A3E]/70 text-[11px] font-bold text-[#5EEAD4]">
+          <div className="px-2.5 py-0.5 rounded-full bg-[#241C14] border border-[#B48A3E]/70 text-[11px] font-bold text-[#E8C87A]">
             Map: <span className="text-[#FDE68A]">{MAP_DEFS[mapType].name}</span> • {mapWidth}×{mapHeight}
           </div>
         </div>
@@ -2137,18 +2284,18 @@ export const PauseOptionsModal: React.FC<PauseOptionsModalProps> = ({
         <button
           autoFocus
           onClick={onResume}
-          className="w-full min-h-[48px] px-4 py-2 rounded-lg font-black text-sm sm:text-base bg-[#14B8A6] hover:bg-[#2DD4BF] text-slate-950 transition-colors flex items-center justify-center gap-2">
+          className="w-full min-h-[48px] px-4 py-2 rounded-lg font-black text-sm sm:text-base bg-gradient-to-b from-[#9E2B1E] to-[#741C13] hover:from-[#B53526] hover:to-[#8A2318] border border-[#E6C272] text-[#FFF6DC] transition-colors flex items-center justify-center gap-2">
           <Play size={18} />
           RESUME MATCH
         </button>
 
         {/* Health Bars & UI Mode 3-Way Selectors */}
-        <div className="w-full bg-[#162032] border border-slate-700 rounded-lg p-2 flex flex-col gap-1.5">
+        <div className="w-full bg-[#241C14] border border-[#4D3D2D] rounded-lg p-2 flex flex-col gap-1.5">
           <div className="flex items-center justify-between text-[10px]">
             <span className="uppercase tracking-wider font-bold text-[#B48A3E]">
               Health Bars
             </span>
-            <span className="text-slate-300 font-semibold">
+            <span className="text-[#D4C3A6] font-semibold">
               {healthBarMode === 'always'
                 ? 'Always Show'
                 : healthBarMode === 'selected'
@@ -2169,8 +2316,8 @@ export const PauseOptionsModal: React.FC<PauseOptionsModalProps> = ({
                 onClick={() => onChangeHealthBarMode(m)}
                 className={`min-h-[34px] rounded border text-[10px] font-bold ${
                   healthBarMode === m
-                    ? 'bg-[#B48A3E] border-[#FDE68A] text-slate-950'
-                    : 'bg-[#0F172A] border-slate-600 text-slate-300 hover:border-[#B48A3E]'
+                    ? 'bg-[#B48A3E] border-[#FDE68A] text-[#1A120A]'
+                    : 'bg-[#1B150F] border-[#634F3A] text-[#D4C3A6] hover:border-[#B48A3E]'
                 }`}>
                 {label}
               </button>
@@ -2178,11 +2325,11 @@ export const PauseOptionsModal: React.FC<PauseOptionsModalProps> = ({
           </div>
 
           {/* UI Mode: Auto / Mobile / Desktop */}
-          <div className="flex items-center justify-between text-[10px] pt-1 border-t border-slate-700/70">
-            <span className="uppercase tracking-wider font-bold text-[#5EEAD4]">
+          <div className="flex items-center justify-between text-[10px] pt-1 border-t border-[#4D3D2D]/70">
+            <span className="uppercase tracking-wider font-bold text-[#E8C87A]">
               UI Mode
             </span>
-            <span className="text-slate-300 font-semibold">
+            <span className="text-[#D4C3A6] font-semibold">
               {uiMode === 'auto'
                 ? 'Auto (Detect Input)'
                 : uiMode === 'mobile'
@@ -2203,8 +2350,8 @@ export const PauseOptionsModal: React.FC<PauseOptionsModalProps> = ({
                 onClick={() => onChangeUiMode(mode)}
                 className={`min-h-[34px] rounded border text-[10px] font-bold ${
                   uiMode === mode
-                    ? 'bg-[#14B8A6] border-[#5EEAD4] text-slate-950'
-                    : 'bg-[#0F172A] border-slate-600 text-slate-300 hover:border-[#14B8A6]'
+                    ? 'bg-[#8F261A] border-[#C89B49] text-[#1A120A]'
+                    : 'bg-[#1B150F] border-[#634F3A] text-[#D4C3A6] hover:border-[#C89B49]'
                 }`}>
                 {label}
               </button>
@@ -2217,8 +2364,8 @@ export const PauseOptionsModal: React.FC<PauseOptionsModalProps> = ({
               onClick={onToggleAutoReseed}
               className={`min-h-[36px] px-2 py-1 rounded-lg border text-[10px] font-bold ${
                 autoReseedCroplands
-                  ? 'bg-[#14B8A6]/25 border-[#5EEAD4] text-[#5EEAD4]'
-                  : 'bg-[#0F172A] border-slate-600 text-slate-300'
+                  ? 'bg-[#8F261A]/25 border-[#C89B49] text-[#E8C87A]'
+                  : 'bg-[#1B150F] border-[#634F3A] text-[#D4C3A6]'
               }`}>
               Auto-Reseed Crops: {autoReseedCroplands ? 'On' : 'Off'}
             </button>
@@ -2226,8 +2373,8 @@ export const PauseOptionsModal: React.FC<PauseOptionsModalProps> = ({
               onClick={onToggleTerrainGrid}
               className={`min-h-[36px] px-2 py-1 rounded-lg border text-[10px] font-bold ${
                 showTerrainGrid
-                  ? 'bg-[#14B8A6]/25 border-[#5EEAD4] text-[#5EEAD4]'
-                  : 'bg-[#0F172A] border-slate-600 text-slate-300'
+                  ? 'bg-[#8F261A]/25 border-[#C89B49] text-[#E8C87A]'
+                  : 'bg-[#1B150F] border-[#634F3A] text-[#D4C3A6]'
               }`}>
               Terrain Grid: {showTerrainGrid ? 'On' : 'Off'}
             </button>
@@ -2236,13 +2383,13 @@ export const PauseOptionsModal: React.FC<PauseOptionsModalProps> = ({
               className={`min-h-[36px] px-2 py-1 rounded-lg border text-[10px] font-bold ${
                 edgePanEnabled
                   ? 'bg-[#B48A3E]/30 border-[#FDE68A] text-[#FEF08A]'
-                  : 'bg-[#0F172A] border-slate-600 text-slate-300'
+                  : 'bg-[#1B150F] border-[#634F3A] text-[#D4C3A6]'
               }`}>
               Edge Pan: {edgePanEnabled ? 'ON' : 'OFF'}
             </button>
             <button
               onClick={onTriggerAutoScout}
-              className="min-h-[36px] px-2 py-1 rounded-lg border bg-[#1E293B] hover:bg-[#334155] border-[#B48A3E]/70 text-[#FDE68A] text-[10px] font-bold flex items-center justify-center gap-1">
+              className="min-h-[36px] px-2 py-1 rounded-lg border bg-[#2E2318] hover:bg-[#3F3122] border-[#B48A3E]/70 text-[#FDE68A] text-[10px] font-bold flex items-center justify-center gap-1">
               <Zap size={12} />
               Auto-Scout Outriders
             </button>
@@ -2251,8 +2398,8 @@ export const PauseOptionsModal: React.FC<PauseOptionsModalProps> = ({
                 onClick={onToggleFullMapReveal}
                 className={`min-h-[36px] px-2 py-1 rounded-lg border text-[10px] font-bold ${
                   fullMapRevealed
-                    ? 'bg-[#B48A3E] border-[#FEF08A] text-slate-950'
-                    : 'bg-[#1E293B] border-purple-400/70 text-purple-200'
+                    ? 'bg-[#B48A3E] border-[#FEF08A] text-[#1A120A]'
+                    : 'bg-[#2E2318] border-purple-400/70 text-purple-200'
                 }`}>
                 {fullMapRevealed ? 'Hide Full Map' : 'Reveal Full Map'}
               </button>
@@ -2263,8 +2410,8 @@ export const PauseOptionsModal: React.FC<PauseOptionsModalProps> = ({
                 !allowCheats ? 'col-span-2 ' : ''
               }${
                 assistOn
-                  ? 'bg-[#14B8A6]/25 border-[#5EEAD4] text-[#5EEAD4]'
-                  : 'bg-[#1E293B] border-slate-600 text-[#F5E6C8]'
+                  ? 'bg-[#8F261A]/25 border-[#C89B49] text-[#E8C87A]'
+                  : 'bg-[#2E2318] border-[#634F3A] text-[#F5E6C8]'
               }`}>
               Assist: {assistOn ? 'On' : 'Off'}
             </button>
@@ -2272,11 +2419,11 @@ export const PauseOptionsModal: React.FC<PauseOptionsModalProps> = ({
         </div>
 
         {/* Independent SFX & Music Volume Sliders */}
-        <div className="w-full bg-[#162032] border border-slate-700 rounded-lg p-2 flex flex-col gap-1.5">
+        <div className="w-full bg-[#241C14] border border-[#4D3D2D] rounded-lg p-2 flex flex-col gap-1.5">
           <div className="flex items-center gap-2">
             <button
               onClick={onToggleSfxMute}
-              className="min-w-[68px] min-h-[32px] px-2 rounded bg-[#0F172A] border border-slate-600 text-[10px] font-bold flex items-center justify-center gap-1 text-[#F5E6C8]">
+              className="min-w-[68px] min-h-[32px] px-2 rounded bg-[#1B150F] border border-[#634F3A] text-[10px] font-bold flex items-center justify-center gap-1 text-[#F5E6C8]">
               {isSfxMuted ? <VolumeX size={13} /> : <Volume2 size={13} />}
               SFX
             </button>
@@ -2286,17 +2433,17 @@ export const PauseOptionsModal: React.FC<PauseOptionsModalProps> = ({
               max={100}
               value={Math.round(sfxVolume * 100)}
               onChange={(e) => onChangeSfxVolume(Number(e.target.value) / 100)}
-              className="flex-1 accent-[#14B8A6]"
+              className="flex-1 accent-[#C89B49]"
               aria-label="SFX Volume"
             />
-            <span className="text-[10px] w-8 text-right text-slate-300 font-semibold">
+            <span className="text-[10px] w-8 text-right text-[#D4C3A6] font-semibold">
               {isSfxMuted ? 'Off' : `${Math.round(sfxVolume * 100)}%`}
             </span>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={onToggleMusicMute}
-              className="min-w-[68px] min-h-[32px] px-2 rounded bg-[#0F172A] border border-slate-600 text-[10px] font-bold flex items-center justify-center gap-1 text-[#F5E6C8]">
+              className="min-w-[68px] min-h-[32px] px-2 rounded bg-[#1B150F] border border-[#634F3A] text-[10px] font-bold flex items-center justify-center gap-1 text-[#F5E6C8]">
               {isMusicMuted ? <VolumeX size={13} /> : <Volume2 size={13} />}
               Music
             </button>
@@ -2311,7 +2458,7 @@ export const PauseOptionsModal: React.FC<PauseOptionsModalProps> = ({
               className="flex-1 accent-[#EAB308]"
               aria-label="Music Volume"
             />
-            <span className="text-[10px] w-8 text-right text-slate-300 font-semibold">
+            <span className="text-[10px] w-8 text-right text-[#D4C3A6] font-semibold">
               {isMusicMuted ? 'Off' : `${Math.round(musicVolume * 100)}%`}
             </span>
           </div>
@@ -2319,7 +2466,7 @@ export const PauseOptionsModal: React.FC<PauseOptionsModalProps> = ({
 
         {/* Save/Resume Confirmation Toast */}
         {saveStatusMsg && (
-          <div className="w-full text-center text-[10px] font-bold text-[#5EEAD4] bg-[#0F2429] border border-[#14B8A6]/60 rounded px-2 py-1">
+          <div className="w-full text-center text-[10px] font-bold text-[#E8C87A] bg-[#261D13] border border-[#C89B49]/70 rounded px-2 py-1">
             {saveStatusMsg}
           </div>
         )}
@@ -2328,7 +2475,7 @@ export const PauseOptionsModal: React.FC<PauseOptionsModalProps> = ({
         <div className="w-full grid grid-cols-2 gap-1.5">
           <button
             onClick={onSaveMatch}
-            className="min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[#14B8A6]/20 hover:bg-[#14B8A6]/35 border border-[#14B8A6] text-[#5EEAD4] text-xs font-bold flex items-center justify-center gap-1.5">
+            className="min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[#2A2013] hover:bg-[#3A2C1B] border border-[#C89B49] text-[#F3DFAC] text-xs font-bold flex items-center justify-center gap-1.5">
             <Shield size={14} />
             Save Match
           </button>
@@ -2338,7 +2485,7 @@ export const PauseOptionsModal: React.FC<PauseOptionsModalProps> = ({
             className={`min-h-[44px] px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 ${
               savedMatch
                 ? 'bg-[#231D12] hover:bg-[#382E1C] border-[#B48A3E] text-[#FDE68A]'
-                : 'bg-[#162032] border-slate-700 text-slate-500 cursor-not-allowed'
+                : 'bg-[#241C14] border-[#4D3D2D] text-[#84735D] cursor-not-allowed'
             }`}>
             <Clock size={14} />
             Resume Save
@@ -2353,7 +2500,7 @@ export const PauseOptionsModal: React.FC<PauseOptionsModalProps> = ({
 
           <button
             onClick={onOpenHowToPlay}
-            className="min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[#1E293B] hover:bg-[#334155] border border-slate-600 text-[#F5E6C8] text-xs font-bold flex items-center justify-center gap-1.5">
+            className="min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[#2E2318] hover:bg-[#3F3122] border border-[#634F3A] text-[#F5E6C8] text-xs font-bold flex items-center justify-center gap-1.5">
             <HelpCircle size={14} />
             How to Play
           </button>

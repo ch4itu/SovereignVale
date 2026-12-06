@@ -1861,11 +1861,11 @@ function drawTerrainFromCache(
       const elev = elevArr[idx];
       const wy = (x + y + halfStep * 2) * hh - elev * ELEVATION_STEP_PX;
       if (wy < cullMinWy || wy > cullMaxWy) continue;
-      const skirtPad = elev > 0 ? ELEVATION_STEP_PX : 0;
-      ctx.moveTo(wx, wy - fhh - 1);
-      ctx.lineTo(wx + fhw + 1.4, wy);
-      ctx.lineTo(wx, wy + fhh + 1.6 + skirtPad);
-      ctx.lineTo(wx - fhw - 1.4, wy);
+      const skirtPad = elev * ELEVATION_STEP_PX + 14;
+      ctx.moveTo(wx, wy - fhh - 3);
+      ctx.lineTo(wx + fhw + 3.2, wy);
+      ctx.lineTo(wx, wy + fhh + 3.2 + skirtPad);
+      ctx.lineTo(wx - fhw - 3.2, wy);
       ctx.closePath();
       hasUnexplored = true;
     }
@@ -3871,7 +3871,9 @@ function drawUnit(
   const isMountUnit = isArticulatedMountUnit(u.type);
   if (isMountUnit) {
     // Soft feathered dark-olive radial-gradient contact shadow anchored directly beneath hooves
-    const mountTighten = isMoving ? 1 - Math.abs(Math.sin(u.stridePhase)) * 0.035 : 1;
+    // Tightens noticeably at peak airborne gallop leap so cavalry genuinely feel lifted off the turf!
+    const gallopAir = isMoving ? 0.5 + 0.5 * Math.sin(u.stridePhase - 0.55) : 0;
+    const mountTighten = isMoving ? 1 - gallopAir * (isTusker ? 0.06 : 0.14) : 1;
     const baseRx = isTusker
       ? 35.0
       : u.type === 'merchantWagon'
@@ -4389,35 +4391,63 @@ function drawUnit(
     const drawH = spec.targetVisibleH;
     const drawW = drawH * getRasterAspectRatio(tintedRaster, spec.fallbackAspectRatio);
 
-    // Strictly grounded motion kinematics:
-    // - Foot static classes (Royal Guard, Crossbowman, Polearm Master, Obsidian Warden, Powder Sapper, Matchlock): subtle walk bob + attack lunge/recoil
-    // - Cavalry/Elephants: tight <= 1.5px gallop lift & <= 2° rock ONLY while MOVE, 100% still when IDLE!
-    // - Siege: crisp recoil kick or forward ram thrust on ATTACK!
+    // Rich living kinematics for static painted classes:
+    // - Cavalry & War Tuskers: full 3-part split-sprite scissoring gallop legs, airborne suspension arc,
+    //   gallop squash-and-stretch, flowing faction cloak & fluttering lance pennant, swishing tail,
+    //   living idle breathing/tail-flick, dramatic rearing charge lunge + steel glint on attack, and collapse on death!
+    // - Foot static classes (Royal Guard, Crossbowman, Polearm Master, Obsidian Warden, Powder Sapper, Matchlock):
+    //   crisp walk bob, breathing, and attack lunge/recoil.
+    // - Siege: wheel rumble + recoil kick or forward ram thrust on ATTACK!
     const isCav = def.category === 'cavalry';
     const isFootStatic = !isCav && (def.category !== 'siege' || u.type === 'powderSapper');
-    const breathY =
-      isFootStatic && isIdle
-        ? 1.007 + Math.sin(world.elapsedTime * IDLE_BREATH_FREQ + u.idlePhase) * 0.007
+    const frontIsRight = spec.baseFacing === 'right';
+    const fwdSign = frontIsRight ? 1 : -1;
+    const tNow = world.elapsedTime;
+    const phase = u.stridePhase;
+
+    const breathY = isIdle
+      ? isCav
+        ? 1.008 + Math.sin(tNow * 2.7 + u.idlePhase) * 0.015
+        : isFootStatic
+          ? 1.007 + Math.sin(tNow * IDLE_BREATH_FREQ + u.idlePhase) * 0.007
+          : 1.0
+      : 1.0;
+    const cavStretchX =
+      isCav && isMoving
+        ? 1 + Math.cos(phase) * (isTusker ? 0.028 : 0.058)
         : 1.0;
+    const cavStretchY =
+      isCav && isMoving
+        ? 1 - Math.cos(phase) * (isTusker ? 0.024 : 0.048)
+        : breathY;
+
     const gallopLift =
       isCav && isMoving
-        ? -(0.5 + 0.5 * Math.sin(u.stridePhase - 0.5)) * 1.45
+        ? isTusker
+          ? -Math.abs(Math.sin(phase)) * 2.8
+          : -(0.5 + 0.5 * Math.sin(phase - 0.55)) * 5.0
         : isFootStatic && isMoving
-          ? -Math.abs(Math.sin(u.stridePhase)) * 1.4
+          ? -Math.abs(Math.sin(phase)) * 1.8
           : 0;
+    const idleMountShift =
+      isCav && isIdle && !u.dying
+        ? Math.sin(tNow * 1.35 + u.idlePhase) * 0.016
+        : 0;
     const gallopRock =
       isCav && isMoving
-        ? Math.sin(u.stridePhase) * 0.034
+        ? Math.sin(phase) * (isTusker ? 0.068 : 0.115)
         : isFootStatic && isMoving
-          ? Math.sin(u.stridePhase) * 0.025
-          : 0;
+          ? Math.sin(phase) * 0.032
+          : idleMountShift;
     const siegeRumble =
       def.category === 'siege' && u.type !== 'powderSapper' && isMoving && !isUnpackedCat
-        ? Math.sin(u.stridePhase * 2) * 0.75
+        ? Math.sin(phase * 2) * 0.75
         : 0;
 
     let offsetX = 0;
+    let attackLift = 0;
     let tilt = gallopRock;
+    let cavSlashAlpha = 0;
     if (isAttacking && !u.dying) {
       if (u.type === 'ironcladRam' && fireElapsed < 0.24) {
         offsetX = Math.sin((fireElapsed / 0.24) * Math.PI) * 7.5;
@@ -4434,36 +4464,236 @@ function drawUnit(
       } else if (u.type === 'bowman' && fireElapsed < 0.22) {
         // Subtle crossbow kickback recoil on Marksman/Steelbow release
         offsetX = -(1 - fireElapsed / 0.22) * 2.0;
+      } else if ((u.type === 'mountedArcher' || u.type === 'steppeHorsebow') && fireElapsed < 0.26) {
+        // Mounted archer crisp bow-release lean & recoil
+        const k = Math.sin((fireElapsed / 0.26) * Math.PI);
+        offsetX = -k * 2.8;
+        tilt -= k * 0.07;
       } else if ((u.type === 'stoneHurler' || u.type === 'catapult') && fireElapsed < 0.24) {
         tilt += Math.sin((fireElapsed / 0.24) * Math.PI) * 0.06;
-      } else if (
-        (isCav && u.type !== 'mountedArcher' && u.type !== 'steppeHorsebow') ||
-        (isFootStatic && u.type !== 'bowman')
-      ) {
+      } else if (isCav && u.type !== 'mountedArcher' && u.type !== 'steppeHorsebow') {
+        // Dramatic cavalry rear-up + forward lance/sabre charge lunge!
+        if (fireElapsed < 0.14) {
+          const k = fireElapsed / 0.14;
+          attackLift = -k * (isTusker ? 2.8 : 4.6);
+          tilt -= k * (isTusker ? 0.08 : 0.14);
+          offsetX = -k * 2.0;
+        } else if (fireElapsed < 0.42) {
+          const k = (fireElapsed - 0.14) / 0.28;
+          const thrust = Math.sin(k * Math.PI);
+          offsetX = thrust * (isTusker ? 6.5 : 9.2);
+          tilt += thrust * (isTusker ? 0.09 : 0.12);
+          attackLift = -(1 - k) * (isTusker ? 1.5 : 2.6);
+          cavSlashAlpha = thrust * 0.85;
+        }
+      } else if (isFootStatic && u.type !== 'bowman') {
         if (fireElapsed < 0.3) {
           const swing = Math.sin((fireElapsed / 0.3) * Math.PI);
-          offsetX = swing * (isCav ? 4.5 : 3.4);
-          tilt += swing * 0.055;
+          offsetX = swing * 3.8;
+          tilt += swing * 0.06;
         }
       }
     }
 
     const dirSign = u.facingRight ? 1 : -1;
+    const deathFall = u.dying ? Math.min(1, 1 - u.deathTimer / 0.85) : 0;
     ctx.save();
     if (u.dying) {
       ctx.globalAlpha = Math.max(0, u.deathTimer / 0.85);
     }
-    ctx.translate(wx + offsetX * dirSign, wy + gallopLift + siegeRumble + 2);
-    ctx.scale(flipSign, breathY);
-    if (tilt !== 0) ctx.rotate(tilt * (flipSign === dirSign ? 1 : -1));
+    ctx.translate(
+      wx + offsetX * dirSign,
+      wy + gallopLift + attackLift + siegeRumble + deathFall * 6 + 2,
+    );
+    ctx.scale(flipSign * cavStretchX, cavStretchY);
+    const localTilt =
+      tilt * (flipSign === dirSign ? 1 : -1) +
+      (u.dying && isCav ? -fwdSign * deathFall * 1.05 : 0);
+    if (localTilt !== 0) ctx.rotate(localTilt);
 
+    // 1. Live Swishing Horse/Camel Tail & Flowing Rider Cloak behind the mount (drawn behind sprite)
+    if (isCav && !isTusker && !u.dying) {
+      const tailX = -fwdSign * drawW * 0.35;
+      const tailY = -drawH * (spec.yAnchor - 0.42);
+      const tailFlick = isMoving
+        ? Math.sin(phase * 1.5 + tNow * 6) * 5.2
+        : Math.sin(tNow * 2.2 + u.idlePhase) > 0.72
+          ? Math.sin(tNow * 14 + u.idlePhase) * 4.5
+          : Math.sin(tNow * 1.4 + u.idlePhase) * 1.2;
+      const tailLen = drawW * (isMoving ? 0.25 : 0.16);
+      const tailDrop = isMoving ? drawH * 0.06 : drawH * 0.20;
+      ctx.save();
+      ctx.strokeStyle = u.type === 'dromedaryRider' ? '#785634' : '#2C1D13';
+      ctx.lineWidth = isMoving ? 3.2 : 2.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(tailX, tailY);
+      ctx.quadraticCurveTo(
+        tailX - fwdSign * tailLen * 0.55,
+        tailY + tailDrop * 0.45 + tailFlick * 0.6,
+        tailX - fwdSign * tailLen,
+        tailY + tailDrop + tailFlick,
+      );
+      ctx.stroke();
+
+      // Flowing heraldic rider cloak streaming in the wind / gallop!
+      const cloakX = -fwdSign * drawW * 0.07;
+      const cloakY = -drawH * (spec.yAnchor - 0.24);
+      const wave1 = Math.sin(tNow * (isMoving ? 13.5 : 3.2) + u.idlePhase + phase * 0.5) * (isMoving ? 4.2 : 1.5);
+      const wave2 = Math.cos(tNow * (isMoving ? 15.0 : 3.8) + u.idlePhase) * (isMoving ? 3.5 : 1.2);
+      const cloakLen = drawW * (isMoving ? 0.34 : 0.17);
+      const cloakDrop = drawH * (isMoving ? 0.14 : 0.25);
+      ctx.fillStyle = factionColor;
+      ctx.strokeStyle = 'rgba(20, 14, 10, 0.55)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(cloakX, cloakY);
+      ctx.quadraticCurveTo(
+        cloakX - fwdSign * cloakLen * 0.55,
+        cloakY + cloakDrop * 0.35 + wave1,
+        cloakX - fwdSign * cloakLen,
+        cloakY + cloakDrop * 0.65 + wave2,
+      );
+      ctx.lineTo(cloakX - fwdSign * cloakLen * 0.84, cloakY + cloakDrop + wave1 * 0.7);
+      ctx.quadraticCurveTo(
+        cloakX - fwdSign * cloakLen * 0.42,
+        cloakY + cloakDrop * 0.85 + wave2 * 0.5,
+        cloakX - fwdSign * 2,
+        cloakY + drawH * 0.16,
+      );
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. Render Painted Sprite — Cavalry use 3-Part Split-Sprite Scissoring Gallop Legs while moving!
     if (tintedRaster) {
-      ctx.drawImage(tintedRaster, -drawW * 0.5, -drawH * spec.yAnchor, drawW, drawH);
+      const srcW = 'naturalWidth' in tintedRaster ? tintedRaster.naturalWidth : tintedRaster.width;
+      const srcH = 'naturalHeight' in tintedRaster ? tintedRaster.naturalHeight : tintedRaster.height;
+      const drawTopY = -drawH * spec.yAnchor;
+
+      if (isCav && isMoving && srcW > 16 && srcH > 16) {
+        const splitFrac = isTusker ? 0.67 : 0.69;
+        const overlapFrac = 0.04;
+        const srcSplitY = Math.round(srcH * splitFrac);
+        const srcOverlap = Math.max(2, Math.round(srcH * overlapFrac));
+        const dstSplitY = drawTopY + drawH * splitFrac;
+        const dstLegH = drawH * (1 - splitFrac + overlapFrac);
+        const halfSrcW = Math.round(srcW * 0.5);
+        const halfDstW = drawW * 0.5;
+
+        // Opposite-phase scissor stride for Fore Legs & Hind Legs!
+        const strideAmp = isTusker ? 0.22 : 0.38;
+        const liftAmp = isTusker ? 1.9 : 3.6;
+        const foreSwing = Math.sin(phase);
+        const hindSwing = -Math.sin(phase + (isTusker ? 0.25 : 0.68));
+        const foreShear = fwdSign * foreSwing * strideAmp;
+        const hindShear = fwdSign * hindSwing * strideAmp;
+        const foreLift = -Math.max(0, foreSwing) * liftAmp;
+        const hindLift = -Math.max(0, hindSwing) * liftAmp;
+
+        const hindSrcX = frontIsRight ? 0 : halfSrcW;
+        const foreSrcX = frontIsRight ? halfSrcW : 0;
+        const hindDstX = frontIsRight ? -halfDstW : 0;
+        const foreDstX = frontIsRight ? 0 : -halfDstW;
+
+        // 2a. Hind Legs (pivoted cleanly around the belly/hock joint!)
+        ctx.save();
+        ctx.translate(hindDstX + halfDstW * 0.5, dstSplitY);
+        ctx.transform(1, 0, hindShear, 1, 0, hindLift);
+        ctx.drawImage(
+          tintedRaster,
+          hindSrcX,
+          Math.max(0, srcSplitY - srcOverlap),
+          halfSrcW,
+          srcH - Math.max(0, srcSplitY - srcOverlap),
+          -halfDstW * 0.5,
+          -drawH * overlapFrac,
+          halfDstW,
+          dstLegH,
+        );
+        ctx.restore();
+
+        // 2b. Fore Legs (counter-phase reach & gather!)
+        ctx.save();
+        ctx.translate(foreDstX + halfDstW * 0.5, dstSplitY);
+        ctx.transform(1, 0, foreShear, 1, 0, foreLift);
+        ctx.drawImage(
+          tintedRaster,
+          foreSrcX,
+          Math.max(0, srcSplitY - srcOverlap),
+          srcW - foreSrcX > halfSrcW ? halfSrcW : srcW - foreSrcX,
+          srcH - Math.max(0, srcSplitY - srcOverlap),
+          -halfDstW * 0.5,
+          -drawH * overlapFrac,
+          halfDstW,
+          dstLegH,
+        );
+        ctx.restore();
+
+        // 2c. Upper Rider + Mount Torso (cleanly overlaps seam with zero tear!)
+        ctx.drawImage(
+          tintedRaster,
+          0,
+          0,
+          srcW,
+          Math.min(srcH, srcSplitY + srcOverlap),
+          -drawW * 0.5,
+          drawTopY,
+          drawW,
+          drawH * (splitFrac + overlapFrac),
+        );
+      } else {
+        ctx.drawImage(tintedRaster, -drawW * 0.5, drawTopY, drawW, drawH);
+      }
     } else {
       ctx.fillStyle = factionColor;
       ctx.beginPath();
       ctx.ellipse(0, -drawH * 0.4, drawW * 0.3, drawH * 0.35, 0, 0, TWO_PI);
       ctx.fill();
+    }
+
+    // 3. Fluttering Lance Pennant on Knight / Cuirassier / Outrider + Gleaming Melee Charge Slash Arc!
+    if (
+      (u.type === 'heavyLancer' || u.type === 'imperialCuirassier' || u.type === 'outrider') &&
+      !u.dying
+    ) {
+      const penX = fwdSign * drawW * 0.24;
+      const penY = -drawH * (spec.yAnchor - 0.12);
+      const flutter = Math.sin(tNow * (isMoving ? 16 : 4.5) + u.idlePhase) * (isMoving ? 3.4 : 1.4);
+      const penLen = drawW * (isMoving ? 0.22 : 0.13);
+      ctx.save();
+      ctx.fillStyle = factionColor;
+      ctx.strokeStyle = '#FEF08A';
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(penX, penY);
+      ctx.quadraticCurveTo(penX - fwdSign * penLen * 0.5, penY - 1.5 + flutter, penX - fwdSign * penLen, penY + 1 + flutter);
+      ctx.lineTo(penX - fwdSign * penLen * 0.78, penY + 3.8 + flutter * 0.7);
+      ctx.lineTo(penX, penY + 4.4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (cavSlashAlpha > 0.05) {
+      ctx.save();
+      ctx.globalAlpha = cavSlashAlpha;
+      ctx.strokeStyle = '#FEF9C3';
+      ctx.lineWidth = isTusker ? 3.2 : 2.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(
+        fwdSign * drawW * 0.28,
+        -drawH * (spec.yAnchor - 0.42),
+        drawW * 0.28,
+        frontIsRight ? -0.95 : Math.PI - 0.55,
+        frontIsRight ? 0.55 : Math.PI + 0.95,
+      );
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Crisp blackpowder muzzle flash & billowing white smoke on Matchlock Marksman & Field Bombard!

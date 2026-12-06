@@ -83,7 +83,7 @@ export const HouseCrest: React.FC<{house: HouseId; size?: number}> = ({
       aria-hidden="true">
       <path
         d="M16 2 L28 6.5 L26 20 C25 25 20.5 28.5 16 30 C11.5 28.5 7 25 6 20 L4 6.5 Z"
-        fill="#0F172A"
+        fill="#1A140E"
         stroke={def.accentColor}
         strokeWidth="2.2"
       />
@@ -259,12 +259,12 @@ export const DiplomacyBadgePill: React.FC<{
           : 'NEUTRAL';
   const cls =
     role === 'you'
-      ? 'bg-[#14B8A6]/30 border-[#5EEAD4] text-[#5EEAD4]'
+      ? 'bg-[#8F261A]/30 border-[#C89B49] text-[#E8C87A]'
       : role === 'ally'
         ? 'bg-amber-400/25 border-yellow-300 text-yellow-200'
         : role === 'enemy'
           ? 'bg-red-600/35 border-red-400 text-red-200'
-          : 'bg-slate-700/60 border-slate-500 text-slate-200';
+          : 'bg-[#362B20]/60 border-slate-500 text-[#EAE0CC]';
   return (
     <span
       className={`${
@@ -295,7 +295,7 @@ export const TeamCommsFeed: React.FC<{
         <div
           key={m.id}
           style={{opacity: Math.max(0, Math.min(1, m.alpha))}}
-          className="px-2.5 py-1 rounded-md bg-[#0F172A]/85 border border-[#B48A3E]/65 shadow-md text-[10px] sm:text-xs leading-snug backdrop-blur-[2px] transition-opacity duration-150">
+          className="px-2.5 py-1 rounded-md bg-[#1B150F]/85 border border-[#B48A3E]/65 shadow-md text-[10px] sm:text-xs leading-snug backdrop-blur-[2px] transition-opacity duration-150">
           <span className="font-bold" style={{color: m.color}}>
             {m.senderLabel}:{' '}
           </span>
@@ -327,11 +327,11 @@ export const AlliesCommandDropdown: React.FC<{
 
   return (
     <div
-      className="w-[266px] sm:w-[296px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-160px)] overflow-y-auto touch-auto bg-[#0F172A]/95 border-2 border-[#C89B49] rounded-xl p-2.5 shadow-2xl text-[#F5E6C8] flex flex-col gap-2 pointer-events-auto"
+      className="w-[266px] sm:w-[296px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-160px)] overflow-y-auto touch-auto bg-[#1B150F]/95 border-2 border-[#C89B49] rounded-xl p-2.5 shadow-2xl text-[#F5E6C8] flex flex-col gap-2 pointer-events-auto"
       style={{fontFamily: THEME.fontBody}}>
-      <div className="flex items-center justify-between border-b border-slate-700/80 pb-1.5">
+      <div className="flex items-center justify-between border-b border-[#4D3D2D]/80 pb-1.5">
         <div className="flex items-center gap-1.5">
-          <Shield size={14} className="text-[#5EEAD4]" />
+          <Shield size={14} className="text-[#E8C87A]" />
           <span
             className="text-xs font-bold tracking-wider uppercase text-[#EAB308]"
             style={{fontFamily: THEME.fontDisplay}}>
@@ -342,7 +342,7 @@ export const AlliesCommandDropdown: React.FC<{
           type="button"
           onClick={onClose}
           aria-label="Close Allied Commands"
-          className="w-7 h-7 rounded bg-[#1E293B] hover:bg-slate-700 border border-slate-600 flex items-center justify-center text-slate-200">
+          className="w-7 h-7 rounded bg-[#2E2318] hover:bg-[#362B20] border border-[#634F3A] flex items-center justify-center text-[#EAE0CC]">
           <X size={14} />
         </button>
       </div>
@@ -352,21 +352,21 @@ export const AlliesCommandDropdown: React.FC<{
         <button
           type="button"
           onClick={onDefendBase}
-          className="min-h-[40px] px-2 py-1.5 rounded-lg bg-gradient-to-b from-[#163638] to-[#0F2428] hover:from-[#1C484A] border border-[#14B8A6]/80 text-[#5EEAD4] text-[11px] font-bold flex flex-col items-center justify-center leading-tight active:scale-95 transition-transform">
+          className="min-h-[40px] px-2 py-1.5 rounded-lg bg-gradient-to-b from-[#332717] to-[#22190F] hover:from-[#44341E] border border-[#B48A3E]/85 text-[#E8C87A] text-[11px] font-bold flex flex-col items-center justify-center leading-tight active:scale-95 transition-transform">
           <span>Defend My Base</span>
-          <span className="text-[9px] text-slate-300 font-normal">Rally Aid</span>
+          <span className="text-[9px] text-[#D4C3A6] font-normal">Rally Aid</span>
         </button>
         <button
           type="button"
           onClick={onJointAttack}
           className="min-h-[40px] px-2 py-1.5 rounded-lg bg-gradient-to-b from-[#3B2114] to-[#27150D] hover:from-[#4C2A19] border border-[#EA580C]/80 text-[#FDBA74] text-[11px] font-bold flex flex-col items-center justify-center leading-tight active:scale-95 transition-transform">
           <span>Joint Attack</span>
-          <span className="text-[9px] text-slate-300 font-normal">Push Flare/Foe</span>
+          <span className="text-[9px] text-[#D4C3A6] font-normal">Push Flare/Foe</span>
         </button>
       </div>
 
       {/* 3. Request / Send Tribute */}
-      <div className="bg-[#162032] border border-slate-700/90 rounded-lg p-2 flex flex-col gap-1.5">
+      <div className="bg-[#241C14] border border-[#4D3D2D]/90 rounded-lg p-2 flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-1">
           <span className="text-[10px] font-bold uppercase tracking-wider text-[#FDE68A]">
             Tribute Exchange
@@ -377,8 +377,8 @@ export const AlliesCommandDropdown: React.FC<{
               onClick={() => setTributeMode('request')}
               className={`px-2 py-0.5 text-[9px] font-black transition-colors ${
                 tributeMode === 'request'
-                  ? 'bg-[#B48A3E] text-slate-950'
-                  : 'bg-[#0F172A] text-slate-300 hover:bg-slate-800'
+                  ? 'bg-[#B48A3E] text-[#1A120A]'
+                  : 'bg-[#1B150F] text-[#D4C3A6] hover:bg-[#261E16]'
               }`}>
               Request 200
             </button>
@@ -387,8 +387,8 @@ export const AlliesCommandDropdown: React.FC<{
               onClick={() => setTributeMode('gift')}
               className={`px-2 py-0.5 text-[9px] font-black transition-colors ${
                 tributeMode === 'gift'
-                  ? 'bg-[#14B8A6] text-slate-950'
-                  : 'bg-[#0F172A] text-slate-300 hover:bg-slate-800'
+                  ? 'bg-[#8F261A] text-[#FFF6DC]'
+                  : 'bg-[#1B150F] text-[#D4C3A6] hover:bg-[#261E16]'
               }`}>
               Gift 100
             </button>
@@ -400,7 +400,7 @@ export const AlliesCommandDropdown: React.FC<{
               {id: 'food', label: 'Food', color: 'text-rose-300 border-rose-500/50'},
               {id: 'wood', label: 'Wood', color: 'text-lime-300 border-lime-500/50'},
               {id: 'gold', label: 'Gold', color: 'text-yellow-300 border-yellow-500/50'},
-              {id: 'stone', label: 'Stone', color: 'text-slate-200 border-slate-400/50'},
+              {id: 'stone', label: 'Stone', color: 'text-[#EAE0CC] border-slate-400/50'},
             ] as const
           ).map((r) => (
             <button
@@ -411,7 +411,7 @@ export const AlliesCommandDropdown: React.FC<{
                   ? onRequestTribute(r.id)
                   : onSendTribute(r.id)
               }
-              className={`min-h-[34px] px-1 py-1 rounded bg-[#0F172A] hover:bg-[#1E293B] border ${r.color} text-[10px] font-bold active:scale-95 transition-transform`}>
+              className={`min-h-[34px] px-1 py-1 rounded bg-[#1B150F] hover:bg-[#2E2318] border ${r.color} text-[10px] font-bold active:scale-95 transition-transform`}>
               {r.label}
             </button>
           ))}
@@ -444,11 +444,11 @@ export const DiplomacyScoresWidget: React.FC<{
 
   return (
     <div
-      className="w-[215px] sm:w-[244px] max-h-[210px] overflow-y-auto touch-auto bg-[#0F172A]/90 border border-[#B48A3E]/80 rounded-lg p-1.5 shadow-xl backdrop-blur-sm pointer-events-auto"
+      className="w-[215px] sm:w-[244px] max-h-[210px] overflow-y-auto touch-auto bg-[#1B150F]/90 border border-[#B48A3E]/80 rounded-lg p-1.5 shadow-xl backdrop-blur-sm pointer-events-auto"
       style={{fontFamily: THEME.fontBody}}>
-      <div className="flex items-center justify-between px-1 pb-1 mb-1 border-b border-slate-700/80 text-[9px] uppercase tracking-wider font-bold text-[#EAB308]">
+      <div className="flex items-center justify-between px-1 pb-1 mb-1 border-b border-[#4D3D2D]/80 text-[9px] uppercase tracking-wider font-bold text-[#EAB308]">
         <span>Diplomacy &amp; Scores</span>
-        <span className="text-slate-400">{rows.length} Realms</span>
+        <span className="text-[#A6947A]">{rows.length} Realms</span>
       </div>
       <div className="flex flex-col gap-1">
         {sorted.map((r) => {
@@ -459,12 +459,12 @@ export const DiplomacyScoresWidget: React.FC<{
               key={r.id}
               className={`flex items-center justify-between gap-1 px-1.5 py-0.5 rounded border text-[10px] ${
                 r.eliminated
-                  ? 'bg-slate-900/60 border-slate-800 opacity-55'
+                  ? 'bg-[#18130E]/60 border-[#3A2E22] opacity-55'
                   : r.isHuman
-                    ? 'bg-[#162032] border-[#5EEAD4]/60'
+                    ? 'bg-[#241C14] border-[#C89B49]/60'
                     : r.alliedWithPlayer
-                      ? 'bg-[#13262A]/90 border-[#14B8A6]/45'
-                      : 'bg-[#162032]/85 border-slate-700/70'
+                      ? 'bg-[#251D14]/95 border-[#C89B49]/65'
+                      : 'bg-[#241C14]/85 border-[#4D3D2D]/70'
               }`}>
               <div className="flex items-center gap-1 min-w-0 flex-1">
                 <span
@@ -473,7 +473,7 @@ export const DiplomacyScoresWidget: React.FC<{
                 />
                 <span
                   className={`font-bold truncate ${
-                    r.eliminated ? 'line-through text-slate-400' : 'text-[#F5E6C8]'
+                    r.eliminated ? 'line-through text-[#A6947A]' : 'text-[#F5E6C8]'
                   }`}>
                   {HOUSE_DEFS[r.house].shortName}
                   {r.isHuman ? ' (You)' : ''}
@@ -489,9 +489,9 @@ export const DiplomacyScoresWidget: React.FC<{
                 <span
                   className={`px-1 py-0.5 rounded text-[8px] font-black leading-none ${
                     r.team === 'FFA'
-                      ? 'bg-slate-700 text-slate-200'
+                      ? 'bg-[#362B20] text-[#EAE0CC]'
                       : r.alliedWithPlayer
-                        ? 'bg-[#14B8A6]/30 text-[#5EEAD4]'
+                        ? 'bg-[#8F261A]/30 text-[#E8C87A]'
                         : 'bg-amber-900/50 text-amber-200'
                   }`}>
                   {teamTag}
@@ -1137,17 +1137,17 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
 
   const renderCommandBtn = (cmd: CommandItem, portraitTile = false) => {
     const bg = cmd.active
-      ? 'bg-[#14B8A6]/30 border-[#5EEAD4] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]'
+      ? 'bg-[#8F261A]/30 border-[#C89B49] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]'
       : cmd.accent === 'brass'
         ? 'bg-gradient-to-b from-[#322717] to-[#211A0F] border-[#B48A3E]/90 hover:from-[#40321C] text-[#FDE68A]'
         : cmd.accent === 'danger'
           ? 'bg-gradient-to-b from-[#3A1B1F] to-[#261215] border-red-700/80 hover:from-red-900/60 text-red-200'
-          : 'bg-gradient-to-b from-[#233044] to-[#172132] border-slate-600/90 hover:border-[#C89B49] hover:from-[#263B47] text-[#F5E6C8]';
+          : 'bg-gradient-to-b from-[#2E2318] to-[#201810] border-[#634F3A]/90 hover:border-[#C89B49] hover:from-[#3D2E1F] text-[#F5E6C8]';
     const minHClass = portraitTile
       ? 'min-h-[44px] px-2 py-1'
       : showTouchControls
         ? 'min-h-[44px] px-1.5 py-1'
-        : 'min-h-[34px] sm:min-h-[38px] px-1 py-0.5';
+        : 'min-h-[34px] sm:min-h-[36px] px-1.5 py-0.5';
     return (
       <button
         key={cmd.id}
@@ -1177,7 +1177,7 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
           )}
         </div>
         {cmd.sub && (
-          <span className="text-[8px] sm:text-[9px] text-slate-300 leading-none truncate w-full">
+          <span className="text-[8px] sm:text-[9px] text-[#D4C3A6] leading-none truncate w-full">
             {cmd.sub}
           </span>
         )}
@@ -1188,7 +1188,7 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
   if (isPortrait) {
     return (
       <div
-        className="w-full shrink-0 bg-gradient-to-b from-[#172030] to-[#0D131F] border-t-2 border-[#C89B49] text-[#F5E6C8] select-none z-20 relative shadow-[inset_0_1px_0_rgba(253,230,138,0.28)]"
+        className="w-full shrink-0 bg-gradient-to-b from-[#241B12] to-[#130E0A] border-t-2 border-[#C89B49] text-[#F5E6C8] select-none z-20 relative shadow-[inset_0_1px_0_rgba(253,230,138,0.28)]"
         style={{fontFamily: THEME.fontBody}}>
         {/* COLLAPSIBLE CORNER MINIMAP (tucked bottom-right directly above drawer / quick-action bar) */}
         <div
@@ -1196,7 +1196,7 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
           onPointerDown={(e) => e.stopPropagation()}
           onContextMenu={(e) => e.preventDefault()}>
           {portraitMinimapExpanded ? (
-            <div className="bg-[#0B111C]/95 border-2 border-[#C89B49] rounded-xl p-1.5 shadow-2xl flex flex-col gap-1">
+            <div className="bg-[#130E0A]/95 border-2 border-[#C89B49] rounded-xl p-1.5 shadow-2xl flex flex-col gap-1">
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1">
                   {(
@@ -1212,8 +1212,8 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
                       onClick={() => onSetMinimapFilter(f.id)}
                       className={`min-h-[30px] px-1.5 rounded border text-[9px] font-black uppercase ${
                         snapshot.minimapFilter === f.id
-                          ? 'bg-[#C89B49] border-[#FEF08A] text-slate-950'
-                          : 'bg-[#162032] border-slate-700 text-slate-300'
+                          ? 'bg-[#C89B49] border-[#FEF08A] text-[#1A120A]'
+                          : 'bg-[#241C14] border-[#4D3D2D] text-[#D4C3A6]'
                       }`}>
                       {f.label}
                     </button>
@@ -1225,8 +1225,8 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
                     title="Diplomacy Colors (You: Teal • Allies: Gold • Enemies: Red)"
                     className={`min-h-[30px] px-1.5 rounded border text-[9px] font-black uppercase flex items-center justify-center ${
                       snapshot.diplomacyColors
-                        ? 'bg-[#14B8A6] border-[#FEF08A] text-slate-950'
-                        : 'bg-[#162032] border-[#B48A3E]/70 text-[#FDE68A]'
+                        ? 'bg-[#8F261A] border-[#E6C272] text-[#FFF6DC]'
+                        : 'bg-[#241C14] border-[#B48A3E]/70 text-[#FDE68A]'
                     }`}>
                     <Shield size={12} />
                   </button>
@@ -1235,7 +1235,7 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
                     onClick={onToggleFlareMode}
                     className={`min-h-[30px] px-1.5 rounded border text-[9px] font-black uppercase ${
                       snapshot.commandMode === 'flare'
-                        ? 'bg-[#14B8A6] border-[#FEF08A] text-slate-950 animate-pulse'
+                        ? 'bg-[#8F261A] border-[#E6C272] text-[#FFF6DC] animate-pulse'
                         : 'bg-[#2A1F10] border-[#EAB308]/80 text-[#FEF08A]'
                     }`}>
                     FLARE
@@ -1246,7 +1246,7 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
                   onClick={onTogglePortraitMinimap}
                   aria-label="Collapse Minimap"
                   title="Collapse Minimap"
-                  className="min-w-[34px] min-h-[30px] rounded bg-[#1E293B] border border-[#B48A3E]/80 text-[#FDE68A] text-xs font-black flex items-center justify-center active:scale-95">
+                  className="min-w-[34px] min-h-[30px] rounded bg-[#2E2318] border border-[#B48A3E]/80 text-[#FDE68A] text-xs font-black flex items-center justify-center active:scale-95">
                   ▼
                 </button>
               </div>
@@ -1273,19 +1273,19 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
               type="button"
               onClick={onTogglePortraitMinimap}
               aria-label="Expand Minimap"
-              className="min-h-[40px] px-2.5 py-1 rounded-lg bg-[#0B111C]/92 border border-[#C89B49] text-[#FDE68A] text-[10px] font-black shadow-xl flex items-center gap-1.5 active:scale-95">
+              className="min-h-[40px] px-2.5 py-1 rounded-lg bg-[#130E0A]/92 border border-[#C89B49] text-[#FDE68A] text-[10px] font-black shadow-xl flex items-center gap-1.5 active:scale-95">
               <span>Map</span>
-              <span className="text-[#5EEAD4]">▲</span>
+              <span className="text-[#E8C87A]">▲</span>
             </button>
           ) : (
-            <div className="bg-[#0B111C]/92 border border-[#C89B49]/90 rounded-lg p-0.5 shadow-xl flex flex-col items-end">
+            <div className="bg-[#130E0A]/92 border border-[#C89B49]/90 rounded-lg p-0.5 shadow-xl flex flex-col items-end">
               <button
                 type="button"
                 onClick={onTogglePortraitMinimap}
                 aria-label="Expand Minimap"
                 className="w-full min-h-[26px] px-1.5 flex items-center justify-between gap-1 text-[9px] font-black uppercase text-[#FDE68A] border-b border-[#B48A3E]/40">
                 <span>Map</span>
-                <span className="text-[#5EEAD4]">▲</span>
+                <span className="text-[#E8C87A]">▲</span>
               </button>
               <canvas
                 ref={minimapCanvasRef}
@@ -1310,14 +1310,14 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
 
         {/* SMART CONTEXTUAL SLIDE-UP COMMAND DRAWER (opens ONLY when unit/squad/building/placement is selected) */}
         {hasContextualSelection && (
-          <div className="w-full bg-[#111927]/98 border-b border-[#B48A3E]/70 flex flex-col">
+          <div className="w-full bg-[#1A140E]/98 border-b border-[#B48A3E]/70 flex flex-col">
             {/* Compact Selection Summary Header + 1-Tap X Close Button */}
-            <div className="flex items-center justify-between gap-2 px-2 py-1 bg-[#162032] border-b border-slate-700/80">
+            <div className="flex items-center justify-between gap-2 px-2 py-1 bg-[#241C14] border-b border-[#4D3D2D]/80">
               <div className="flex-1 min-w-0">
                 {snapshot.placementType ? (
                   <div className="flex items-center gap-1.5 text-xs font-bold text-[#FDE68A] truncate">
                     <span>Place: {BUILDING_DEFS[snapshot.placementType].name}</span>
-                    <span className="text-[10px] text-slate-300 font-normal">
+                    <span className="text-[10px] text-[#D4C3A6] font-normal">
                       · Tap valid ground
                     </span>
                   </div>
@@ -1328,7 +1328,7 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
                     <span className="text-xs font-bold text-[#F5E6C8] whitespace-nowrap">
                       Squad ({selUnits.length})
                     </span>
-                    <span className="px-1.5 py-0.5 rounded bg-[#0F172A] border border-[#14B8A6]/60 text-[9px] font-bold uppercase text-[#5EEAD4]">
+                    <span className="px-1.5 py-0.5 rounded bg-[#1B150F] border border-[#C89B49]/70 text-[9px] font-bold uppercase text-[#E8C87A]">
                       {selUnits[0].stance}
                     </span>
                   </div>
@@ -1350,7 +1350,7 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
                 onClick={onClearSelection}
                 aria-label="Close Command Drawer"
                 title="Dismiss Selection"
-                className="shrink-0 min-w-[40px] min-h-[36px] rounded-lg bg-[#1E293B] hover:bg-slate-700 border border-[#B48A3E]/70 text-[#F5E6C8] flex items-center justify-center active:scale-95">
+                className="shrink-0 min-w-[40px] min-h-[36px] rounded-lg bg-[#2E2318] hover:bg-[#362B20] border border-[#B48A3E]/70 text-[#F5E6C8] flex items-center justify-center active:scale-95">
                 <X size={16} />
               </button>
             </div>
@@ -1375,13 +1375,13 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
             onClick={onToggleTouchDragMode}
             className={`min-h-[44px] px-1 rounded-lg border font-black text-[10px] leading-tight flex flex-col items-center justify-center active:scale-95 transition-colors ${
               touchDragMode === 'select'
-                ? 'bg-[#14B8A6] border-[#FEF08A] text-slate-950'
-                : 'bg-[#162032] border-[#C89B49] text-[#FDE68A]'
+                ? 'bg-[#8F261A] border-[#E6C272] text-[#FFF6DC]'
+                : 'bg-[#241C14] border-[#C89B49] text-[#FDE68A]'
             }`}>
             <span>{touchDragMode === 'select' ? 'Box' : 'Pan'}</span>
             <span
               className={`text-[8px] font-semibold ${
-                touchDragMode === 'select' ? 'text-slate-900' : 'text-[#5EEAD4]'
+                touchDragMode === 'select' ? 'text-[#24190E]' : 'text-[#E8C87A]'
               }`}>
               {touchDragMode === 'select' ? 'Select' : 'Drag'}
             </span>
@@ -1394,10 +1394,10 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
             className={`min-h-[44px] px-1 rounded-lg border font-bold text-[10px] leading-tight flex flex-col items-center justify-center active:scale-95 transition-colors ${
               snapshot.hasKeepHall
                 ? 'bg-[#231D12] border-[#B48A3E]/85 text-[#FDE68A]'
-                : 'bg-[#162032] border-slate-700 text-slate-500 opacity-50'
+                : 'bg-[#241C14] border-[#4D3D2D] text-[#84735D] opacity-50'
             }`}>
             <span>Keep</span>
-            <span className="text-[8px] text-slate-300 font-normal">Hall</span>
+            <span className="text-[8px] text-[#D4C3A6] font-normal">Hall</span>
           </button>
 
           <button
@@ -1406,7 +1406,7 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
             className={`min-h-[44px] px-1 rounded-lg border font-bold text-[10px] leading-tight flex flex-col items-center justify-center active:scale-95 transition-colors relative ${
               snapshot.idleSettlers > 0
                 ? 'bg-amber-500/30 border-amber-400 text-amber-100 animate-pulse'
-                : 'bg-[#162032] border-slate-700 text-slate-300'
+                : 'bg-[#241C14] border-[#4D3D2D] text-[#D4C3A6]'
             }`}>
             <span>Idle</span>
             <span className="text-[9px] font-black">{snapshot.idleSettlers}</span>
@@ -1415,7 +1415,7 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
           <button
             type="button"
             onClick={onSelectAllMilitary}
-            className="min-h-[44px] px-1 rounded-lg border bg-[#14B8A6]/20 border-[#14B8A6]/75 text-[#5EEAD4] font-bold text-[10px] leading-tight flex flex-col items-center justify-center active:scale-95 transition-colors">
+            className="min-h-[44px] px-1 rounded-lg border bg-[#8F261A]/20 border-[#C89B49]/80 text-[#E8C87A] font-bold text-[10px] leading-tight flex flex-col items-center justify-center active:scale-95 transition-colors">
             <span>Mil</span>
             <span className="text-[9px] font-black">{snapshot.militaryCount}</span>
           </button>
@@ -1426,15 +1426,15 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
             disabled={!snapshot.hasKeepHall}
             className={`min-h-[44px] px-1 rounded-lg border font-bold text-[10px] leading-tight flex flex-col items-center justify-center active:scale-95 transition-colors ${
               !snapshot.hasKeepHall
-                ? 'bg-[#162032] border-slate-700 text-slate-500 opacity-50'
+                ? 'bg-[#241C14] border-[#4D3D2D] text-[#84735D] opacity-50'
                 : snapshot.keepRallyHornActive
-                  ? 'bg-[#EAB308] border-[#FEF08A] text-slate-950 animate-pulse'
+                  ? 'bg-[#EAB308] border-[#FEF08A] text-[#1A120A] animate-pulse'
                   : 'bg-[#2A2013] border-[#B48A3E]/80 text-[#FEF08A]'
             }`}>
             <span>{snapshot.keepRallyHornActive ? 'Clear' : 'Horn'}</span>
             <span
               className={`text-[8px] font-normal ${
-                snapshot.keepRallyHornActive ? 'text-slate-900' : 'text-amber-200/80'
+                snapshot.keepRallyHornActive ? 'text-[#24190E]' : 'text-amber-200/80'
               }`}>
               {snapshot.keepRallyHornActive ? 'Work' : 'Rally'}
             </span>
@@ -1446,12 +1446,12 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
 
   return (
     <div
-      className="w-full shrink-0 bg-gradient-to-b from-[#172030] to-[#0D131F] border-t-2 border-[#C89B49] text-[#F5E6C8] select-none z-20 relative shadow-[inset_0_1px_0_rgba(253,230,138,0.28)]"
+      className="w-full shrink-0 bg-gradient-to-b from-[#241B12] to-[#130E0A] border-t-2 border-[#C89B49] text-[#F5E6C8] select-none z-20 relative shadow-[inset_0_1px_0_rgba(253,230,138,0.28)]"
       style={{fontFamily: THEME.fontBody}}>
       {/* Hover Tooltip Strip */}
       {hoverTip && (
         <div className="absolute -top-7 left-2 right-2 pointer-events-none flex justify-start">
-          <div className="bg-[#0F172A]/95 border border-[#C89B49] px-2.5 py-0.5 rounded text-[11px] text-[#F5E6C8] shadow-lg truncate max-w-full">
+          <div className="bg-[#1B150F]/95 border border-[#C89B49] px-2.5 py-0.5 rounded text-[11px] text-[#F5E6C8] shadow-lg truncate max-w-full">
             {hoverTip}
           </div>
         </div>
@@ -1460,15 +1460,15 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
       <div
         className={`grid grid-cols-[minmax(0,1.45fr)_minmax(0,1.1fr)_auto] gap-1.5 sm:gap-2 px-1.5 sm:px-2.5 py-1.5 ${
           showTouchControls
-            ? 'h-[112px] sm:h-[136px] [@media(max-height:450px)]:h-[92px]'
-            : 'h-[98px] sm:h-[132px] [@media(max-height:450px)]:h-[84px]'
+            ? 'h-[112px] sm:h-[140px] [@media(max-height:450px)]:h-[92px]'
+            : 'h-[104px] sm:h-[138px] [@media(max-height:450px)]:h-[86px]'
         } items-stretch`}>
-        {/* SECTION 1: Carved-Basalt & Brass Command Icon Grid */}
+        {/* SECTION 1: Carved-Oak & Brass Command Icon Grid */}
         <div
-          className="bg-[#131C2B] border border-[#B48A3E]/70 rounded p-1 overflow-y-auto shadow-[inset_0_2px_4px_rgba(0,0,0,0.55),inset_0_-1px_0_rgba(255,255,255,0.06)]"
+          className="bg-[#1B140E] border border-[#B48A3E]/70 rounded p-1 overflow-y-auto shadow-[inset_0_2px_4px_rgba(0,0,0,0.55),inset_0_-1px_0_rgba(255,255,255,0.06)]"
           style={{touchAction: 'pan-y'}}>
           {commands.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-[10px] sm:text-xs text-slate-400 text-center px-2">
+            <div className="h-full flex items-center justify-center text-[10px] sm:text-xs text-[#A6947A] text-center px-2">
               {showTouchControls
                 ? 'Tap a Settler, Keep Hall, or Army Squad to issue commands.'
                 : 'Select a Settler, Keep Hall, or Army Squad to issue commands.'}
@@ -1480,15 +1480,15 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
           )}
         </div>
 
-        {/* SECTION 2: Carved-Basalt Selection Inspector */}
-        <div className="bg-[#131C2B] border border-[#B48A3E]/70 rounded p-1.5 overflow-hidden flex flex-col justify-between min-w-0 shadow-[inset_0_2px_4px_rgba(0,0,0,0.55),inset_0_-1px_0_rgba(255,255,255,0.06)]">
+        {/* SECTION 2: Carved-Oak Selection Inspector */}
+        <div className="bg-[#1B140E] border border-[#B48A3E]/70 rounded p-1.5 overflow-hidden flex flex-col justify-between min-w-0 shadow-[inset_0_2px_4px_rgba(0,0,0,0.55),inset_0_-1px_0_rgba(255,255,255,0.06)]">
           {selUnits.length === 1 ? (
             <SingleUnitInspector world={world} unit={selUnits[0]} />
           ) : selUnits.length > 1 ? (
             <div className="flex flex-col h-full gap-1">
               <div className="flex items-center justify-between text-[10px] sm:text-xs font-bold text-[#F5E6C8]">
                 <span>Selected Squad ({selUnits.length})</span>
-                <span className="text-[#5EEAD4] uppercase text-[9px]">
+                <span className="text-[#E8C87A] uppercase text-[9px]">
                   {selUnits[0].stance}
                 </span>
               </div>
@@ -1500,13 +1500,13 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
                     <button
                       key={u.id}
                       onClick={() => onSelectSingleUnit(u.id)}
-                      className="px-1.5 py-0.5 rounded bg-[#1E293B] border border-[#14B8A6]/60 hover:border-white text-[9px] flex flex-col items-start min-w-[54px]">
+                      className="px-1.5 py-0.5 rounded bg-[#2E2318] border border-[#C89B49]/70 hover:border-white text-[9px] flex flex-col items-start min-w-[54px]">
                       <span className="truncate max-w-[60px] font-semibold">
                         {st.name.split(' ')[0]}
                       </span>
-                      <div className="w-full h-1 bg-slate-900 rounded overflow-hidden mt-0.5">
+                      <div className="w-full h-1 bg-[#18130E] rounded overflow-hidden mt-0.5">
                         <div
-                          className="h-full bg-[#14B8A6]"
+                          className="h-full bg-[#8F261A]"
                           style={{width: `${hpPct}%`}}
                         />
                       </div>
@@ -1529,7 +1529,7 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
                   {HOUSE_DEFS[playerFaction.house].name}
                 </div>
               </div>
-              <div className="text-[10px] text-slate-400 truncate max-w-full">
+              <div className="text-[10px] text-[#A6947A] truncate max-w-full">
                 {ARCH_SET_DEFS[HOUSE_DEFS[playerFaction.house].archSet].shortName} · {GAME_MODE_DEFS[snapshot.gameMode].shortName} · {ERA_DEFS[snapshot.era].shortName} · {MAP_DEFS[snapshot.mapType].shortName} • {snapshot.mapWidth}×{snapshot.mapHeight}
               </div>
             </div>
@@ -1537,7 +1537,7 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
         </div>
 
         {/* SECTION 3: Bottom-Right Diamond Isometric Minimap + 3 View Filters + Shield Diplomacy Colors + [FLARE] */}
-        <div className="bg-[#0B111C] border border-[#C89B49]/85 rounded p-0.5 flex items-stretch gap-1 shrink-0 shadow-[inset_0_2px_4px_rgba(0,0,0,0.65)]">
+        <div className="bg-[#130E0A] border border-[#C89B49]/85 rounded p-0.5 flex items-stretch gap-1 shrink-0 shadow-[inset_0_2px_4px_rgba(0,0,0,0.65)]">
           <div className="flex flex-col justify-between gap-0.5 py-0.5">
             {(
               [
@@ -1556,8 +1556,8 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
                   onClick={() => onSetMinimapFilter(f.id)}
                   className={`flex-1 px-1 sm:px-1.5 rounded border text-[8px] sm:text-[9px] font-black uppercase tracking-tight transition-colors ${
                     active
-                      ? 'bg-[#C89B49] border-[#FEF08A] text-slate-950'
-                      : 'bg-[#162032] border-slate-700 text-slate-300 hover:border-[#B48A3E]'
+                      ? 'bg-[#C89B49] border-[#FEF08A] text-[#1A120A]'
+                      : 'bg-[#241C14] border-[#4D3D2D] text-[#D4C3A6] hover:border-[#B48A3E]'
                   }`}>
                   {f.label}
                 </button>
@@ -1578,8 +1578,8 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
                 onClick={onToggleDiplomacyColors}
                 className={`px-1 rounded border text-[8px] sm:text-[9px] font-black flex items-center justify-center transition-colors ${
                   snapshot.diplomacyColors
-                    ? 'bg-[#14B8A6] border-[#FEF08A] text-slate-950'
-                    : 'bg-[#162032] border-[#B48A3E]/70 text-[#FDE68A] hover:border-[#FEF08A]'
+                    ? 'bg-[#8F261A] border-[#E6C272] text-[#FFF6DC]'
+                    : 'bg-[#241C14] border-[#B48A3E]/70 text-[#FDE68A] hover:border-[#FEF08A]'
                 }`}>
                 <Shield size={11} />
               </button>
@@ -1596,7 +1596,7 @@ export const BottomConsole: React.FC<BottomConsoleProps> = ({
                 onClick={onToggleFlareMode}
                 className={`flex-1 px-1 rounded border text-[8px] sm:text-[9px] font-black uppercase tracking-tight transition-colors ${
                   snapshot.commandMode === 'flare'
-                    ? 'bg-[#14B8A6] border-[#FEF08A] text-slate-950 animate-pulse'
+                    ? 'bg-[#8F261A] border-[#E6C272] text-[#FFF6DC] animate-pulse'
                     : 'bg-[#2A1F10] border-[#EAB308]/80 text-[#FEF08A] hover:bg-[#3B2C16]'
                 }`}>
                 FLARE
@@ -1644,7 +1644,7 @@ const CompactPortraitUnitSummary: React.FC<{world: WorldState; unit: UnitEntity}
           style={{fontFamily: THEME.fontDisplay}}>
           {stats.name}
         </span>
-        <span className="text-[10px] text-slate-300 whitespace-nowrap">
+        <span className="text-[10px] text-[#D4C3A6] whitespace-nowrap">
           {Math.ceil(unit.hp)}/{unit.maxHp}
         </span>
         {!isGatherer && (
@@ -1658,7 +1658,7 @@ const CompactPortraitUnitSummary: React.FC<{world: WorldState; unit: UnitEntity}
           </span>
         )}
       </div>
-      <div className="w-full h-1.5 bg-slate-900 rounded overflow-hidden border border-slate-700">
+      <div className="w-full h-1.5 bg-[#18130E] rounded overflow-hidden border border-[#4D3D2D]">
         <div
           className="h-full"
           style={{width: `${hpPct}%`, background: getDiplomacyBarBg(world, unit.faction)}}
@@ -1694,12 +1694,12 @@ const CompactPortraitBuildingSummary: React.FC<{
             {Math.min(100, Math.round((activeQ.progress / activeQ.duration) * 100))}%
           </span>
         ) : (
-          <span className="text-[10px] text-slate-300 whitespace-nowrap">
+          <span className="text-[10px] text-[#D4C3A6] whitespace-nowrap">
             {Math.ceil(building.hp)}/{building.maxHp}
           </span>
         )}
       </div>
-      <div className="w-full h-1.5 bg-slate-900 rounded overflow-hidden border border-slate-700">
+      <div className="w-full h-1.5 bg-[#18130E] rounded overflow-hidden border border-[#4D3D2D]">
         <div
           className="h-full"
           style={{
@@ -1755,13 +1755,13 @@ const SingleUnitInspector: React.FC<{world: WorldState; unit: UnitEntity}> = ({
           </span>
         </div>
       </div>
-      <div className="w-full h-2 bg-slate-900 rounded overflow-hidden border border-slate-700">
+      <div className="w-full h-2 bg-[#18130E] rounded overflow-hidden border border-[#4D3D2D]">
         <div
           className="h-full"
           style={{width: `${hpPct}%`, background: getDiplomacyBarBg(world, unit.faction)}}
         />
       </div>
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] sm:text-xs text-slate-200">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] sm:text-xs text-[#EAE0CC]">
         <span className="flex items-center gap-0.5">
           <Heart size={11} className="text-rose-400" />
           {Math.ceil(unit.hp)}/{unit.maxHp}
@@ -1771,7 +1771,7 @@ const SingleUnitInspector: React.FC<{world: WorldState; unit: UnitEntity}> = ({
           Atk {stats.attack}
         </span>
         <span className="flex items-center gap-0.5">
-          <Shield size={11} className="text-sky-300" />
+          <Shield size={11} className="text-[#E8C87A]" />
           {stats.meleeArmor}/{stats.pierceArmor}
         </span>
         {stats.range > 1.5 && (
@@ -1835,7 +1835,7 @@ const SingleUnitInspector: React.FC<{world: WorldState; unit: UnitEntity}> = ({
             <span className="flex items-center gap-1.5 font-semibold">
               {showCarry && resType && (
                 <span
-                  className="px-1.5 py-0.5 rounded bg-[#0F172A] border border-slate-600/80 text-[10px] leading-none flex items-center gap-1"
+                  className="px-1.5 py-0.5 rounded bg-[#1B150F] border border-[#634F3A]/80 text-[10px] leading-none flex items-center gap-1"
                   style={{color: resColor}}>
                   <span
                     className="w-2 h-2 rounded-full inline-block shrink-0"
@@ -1844,7 +1844,7 @@ const SingleUnitInspector: React.FC<{world: WorldState; unit: UnitEntity}> = ({
                   Carrying: {unit.carryAmount} / {cap} {resLabel}
                 </span>
               )}
-              <span className="px-1.5 py-0.5 rounded bg-[#1E293B] border border-[#B48A3E]/50 text-[9px] text-[#FDE68A] leading-none">
+              <span className="px-1.5 py-0.5 rounded bg-[#2E2318] border border-[#B48A3E]/50 text-[9px] text-[#FDE68A] leading-none">
                 {taskLabel}
               </span>
             </span>
@@ -1871,7 +1871,7 @@ const SingleUnitInspector: React.FC<{world: WorldState; unit: UnitEntity}> = ({
           </span>
         )}
         {unit.type === 'transportBarge' && (
-          <span className="text-[#5EEAD4] font-semibold">
+          <span className="text-[#E8C87A] font-semibold">
             Cargo: {unit.garrisonedUnitIds.length}/{getTransportCapacity(world, unit.faction)}
           </span>
         )}
@@ -1881,13 +1881,13 @@ const SingleUnitInspector: React.FC<{world: WorldState; unit: UnitEntity}> = ({
           {cargoEntries.map(([nm, cnt]) => (
             <span
               key={nm}
-              className="px-1 py-0.5 rounded bg-[#1E293B] border border-[#14B8A6]/50 text-[9px] text-[#F5E6C8] whitespace-nowrap">
+              className="px-1 py-0.5 rounded bg-[#2E2318] border border-[#C89B49]/60 text-[9px] text-[#F5E6C8] whitespace-nowrap">
               {cnt}&times; {nm}
             </span>
           ))}
         </div>
       ) : (
-        <div className="text-[9px] sm:text-[10px] text-slate-400 truncate hidden sm:block">
+        <div className="text-[9px] sm:text-[10px] text-[#A6947A] truncate hidden sm:block">
           {def.counterHint}
         </div>
       )}
@@ -1928,7 +1928,7 @@ const BuildingInspector: React.FC<{world: WorldState; building: BuildingEntity}>
           </span>
         </div>
       </div>
-      <div className="w-full h-2 bg-slate-900 rounded overflow-hidden border border-slate-700">
+      <div className="w-full h-2 bg-[#18130E] rounded overflow-hidden border border-[#4D3D2D]">
         <div
           className="h-full"
           style={{
@@ -1937,7 +1937,7 @@ const BuildingInspector: React.FC<{world: WorldState; building: BuildingEntity}>
           }}
         />
       </div>
-      <div className="flex flex-wrap items-center gap-x-2.5 text-[10px] sm:text-xs text-slate-200">
+      <div className="flex flex-wrap items-center gap-x-2.5 text-[10px] sm:text-xs text-[#EAE0CC]">
         {!isNeutral && (
           <span>HP {Math.ceil(building.hp)}/{building.maxHp}</span>
         )}
@@ -1950,7 +1950,7 @@ const BuildingInspector: React.FC<{world: WorldState; building: BuildingEntity}>
           <span className="text-yellow-300">Food Left: {building.foodLeft ?? 0}</span>
         )}
         {building.garrisonedUnitIds.length > 0 && (
-          <span className="text-teal-300">
+          <span className="text-[#E8C87A]">
             Garrison: {building.garrisonedUnitIds.length}/{def.garrisonCap}
           </span>
         )}
@@ -1960,7 +1960,7 @@ const BuildingInspector: React.FC<{world: WorldState; building: BuildingEntity}>
           </span>
         )}
         {building.type === 'fortressGate' && building.built && (
-          <span className={building.gateLocked ? 'text-amber-300 font-bold' : 'text-teal-300 font-semibold'}>
+          <span className={building.gateLocked ? 'text-amber-300 font-bold' : 'text-[#E8C87A] font-semibold'}>
             {building.gateLocked ? '🔒 Locked (All Blocked)' : '🔓 Unlocked (Allies Pass)'}
           </span>
         )}
@@ -1973,7 +1973,7 @@ const BuildingInspector: React.FC<{world: WorldState; building: BuildingEntity}>
             </span>
             <span>{Math.min(100, Math.round((activeQueue.progress / activeQueue.duration) * 100))}%</span>
           </div>
-          <div className="w-full h-1.5 bg-slate-900 rounded overflow-hidden">
+          <div className="w-full h-1.5 bg-[#18130E] rounded overflow-hidden">
             <div
               className="h-full bg-[#EAB308]"
               style={{
@@ -1983,7 +1983,7 @@ const BuildingInspector: React.FC<{world: WorldState; building: BuildingEntity}>
           </div>
         </div>
       ) : (
-        <div className="text-[9px] sm:text-[10px] text-slate-400 truncate hidden sm:block">
+        <div className="text-[9px] sm:text-[10px] text-[#A6947A] truncate hidden sm:block">
           {def.tooltip}
         </div>
       )}
@@ -2019,18 +2019,18 @@ const MultiBuildingInspector: React.FC<{buildings: BuildingEntity[]}> = ({
           return (
             <div
               key={b.id}
-              className="px-1.5 py-0.5 rounded bg-[#1E293B] border border-[#14B8A6]/60 text-[9px] flex flex-col gap-0.5 min-w-[64px] max-w-[88px]">
+              className="px-1.5 py-0.5 rounded bg-[#2E2318] border border-[#C89B49]/70 text-[9px] flex flex-col gap-0.5 min-w-[64px] max-w-[88px]">
               <div className="flex items-center justify-between gap-1">
-                <span className="font-bold text-[#5EEAD4]">#{idx + 1}</span>
+                <span className="font-bold text-[#E8C87A]">#{idx + 1}</span>
                 <span className="text-amber-200 font-semibold">
                   {b.queue.length > 0 ? `Q${b.queue.length}` : 'Idle'}
                 </span>
               </div>
-              <div className="w-full h-1 bg-slate-900 rounded overflow-hidden">
-                <div className="h-full bg-[#14B8A6]" style={{width: `${hpPct}%`}} />
+              <div className="w-full h-1 bg-[#18130E] rounded overflow-hidden">
+                <div className="h-full bg-[#8F261A]" style={{width: `${hpPct}%`}} />
               </div>
               {q0 && (
-                <div className="w-full h-1 bg-slate-900 rounded overflow-hidden">
+                <div className="w-full h-1 bg-[#18130E] rounded overflow-hidden">
                   <div className="h-full bg-[#EAB308]" style={{width: `${qPct}%`}} />
                 </div>
               )}
@@ -2038,7 +2038,7 @@ const MultiBuildingInspector: React.FC<{buildings: BuildingEntity[]}> = ({
           );
         })}
       </div>
-      <div className="text-[9px] text-slate-400 truncate hidden sm:block">
+      <div className="text-[9px] text-[#A6947A] truncate hidden sm:block">
         Unit orders automatically distribute across all {buildings.length} selected {def.shortName}s.
       </div>
     </div>
@@ -2164,7 +2164,7 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
 
   return (
     <div
-      className="w-full max-w-2xl max-h-[calc(100dvh-16px)] overflow-y-auto flex flex-col items-center bg-[#111827] border-2 border-[#B48A3E] rounded-xl p-4 sm:p-5 [@media(max-height:450px)]:p-3 gap-2.5 [@media(max-height:450px)]:gap-1.5 shadow-2xl text-[#F5E6C8]"
+      className="w-full max-w-2xl max-h-[calc(100dvh-16px)] overflow-y-auto flex flex-col items-center bg-[#1A140E] border-2 border-[#B48A3E] rounded-xl p-4 sm:p-5 [@media(max-height:450px)]:p-3 gap-2.5 [@media(max-height:450px)]:gap-1.5 shadow-2xl text-[#F5E6C8]"
       style={{fontFamily: THEME.fontBody, touchAction: 'pan-y'}}>
       <div className="flex flex-col items-center text-center gap-0.5">
         <div className="flex items-center gap-2">
@@ -2179,7 +2179,7 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
             {headline}
           </h1>
         </div>
-        <p className="text-[11px] sm:text-xs text-slate-300">
+        <p className="text-[11px] sm:text-xs text-[#D4C3A6]">
           {subtitle} · {formatTime(world.elapsedTime)}
         </p>
       </div>
@@ -2190,13 +2190,13 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
           autoFocus
           data-testid="start-button"
           onClick={onPlayAgain}
-          className="min-h-[48px] px-4 py-2 rounded-lg font-black text-sm sm:text-base bg-[#14B8A6] hover:bg-[#2DD4BF] text-slate-950 transition-colors flex items-center justify-center gap-2 shadow-lg">
+          className="min-h-[48px] px-4 py-2 rounded-lg font-black text-sm sm:text-base bg-gradient-to-b from-[#9E2B1E] to-[#741C13] hover:from-[#B53526] hover:to-[#8A2318] border border-[#E6C272] text-[#FFF6DC] transition-colors flex items-center justify-center gap-2 shadow-lg">
           <RotateCw size={18} />
           REMATCH
         </button>
         <button
           onClick={onMainMenu}
-          className="min-h-[48px] px-4 py-2 rounded-lg font-bold text-sm sm:text-base bg-[#1E293B] hover:bg-[#334155] border border-[#B48A3E]/80 text-[#F5E6C8] transition-colors flex items-center justify-center gap-2">
+          className="min-h-[48px] px-4 py-2 rounded-lg font-bold text-sm sm:text-base bg-[#2E2318] hover:bg-[#3F3122] border border-[#B48A3E]/80 text-[#F5E6C8] transition-colors flex items-center justify-center gap-2">
           <Home size={18} />
           RETURN TO SETUP
         </button>
@@ -2209,7 +2209,7 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
             key={r.f.id}
             className="rounded-lg px-2 py-1.5 flex items-center justify-between gap-1.5 border"
             style={{
-              backgroundColor: r.isWinner ? `${r.col.dark}55` : '#162032',
+              backgroundColor: r.isWinner ? `${r.col.dark}55` : '#241C14',
               borderColor: r.isWinner ? '#FDE047' : `${r.col.primary}88`,
             }}>
             <div className="flex items-center gap-1.5 min-w-0">
@@ -2218,8 +2218,8 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
                 <div className="text-[10px] font-bold truncate" style={{color: r.col.light}}>
                   {r.house.shortName} {r.f.isHuman ? '(You)' : `(${r.f.name})`}
                 </div>
-                <div className="flex items-center gap-1 text-[8px] text-slate-300">
-                  <span className="px-1 rounded bg-slate-800 font-bold text-[#FDE68A]">
+                <div className="flex items-center gap-1 text-[8px] text-[#D4C3A6]">
+                  <span className="px-1 rounded bg-[#261E16] font-bold text-[#FDE68A]">
                     {r.teamBadge}
                   </span>
                   <span>
@@ -2230,22 +2230,22 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
             </div>
             <div className="text-right shrink-0">
               <div className="text-xs font-black text-[#EAB308]">{r.score.total}</div>
-              <div className="text-[7px] uppercase text-slate-400">Score</div>
+              <div className="text-[7px] uppercase text-[#A6947A]">Score</div>
             </div>
           </div>
         ))}
       </div>
 
       {/* 5 Crisp Statistics Tabs */}
-      <div className="w-full grid grid-cols-5 gap-1 bg-[#0B111C] p-1 rounded-lg border border-slate-700">
+      <div className="w-full grid grid-cols-5 gap-1 bg-[#130E0A] p-1 rounded-lg border border-[#4D3D2D]">
         {(['military', 'economy', 'naval', 'technology', 'timeline'] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
             className={`py-1.5 rounded text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-colors truncate ${
               tab === t
-                ? 'bg-[#B48A3E] text-slate-950'
-                : 'text-slate-300 hover:bg-slate-800'
+                ? 'bg-[#B48A3E] text-[#1A120A]'
+                : 'text-[#D4C3A6] hover:bg-[#261E16]'
             }`}>
             {t === 'technology' ? 'Tech' : t}
           </button>
@@ -2253,11 +2253,11 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
       </div>
 
       {/* Tab Body (Scrollable Comparison Tables for ALL 2..6 Factions) */}
-      <div className="w-full bg-[#162032] border border-slate-700 rounded-lg p-2.5 text-xs overflow-x-auto touch-auto">
+      <div className="w-full bg-[#241C14] border border-[#4D3D2D] rounded-lg p-2.5 text-xs overflow-x-auto touch-auto">
         {tab === 'military' && (
           <table className="w-full text-left border-collapse text-[10px] sm:text-[11px] min-w-[420px]">
             <thead>
-              <tr className="text-[9px] uppercase text-slate-400 border-b border-slate-700">
+              <tr className="text-[9px] uppercase text-[#A6947A] border-b border-[#4D3D2D]">
                 <th className="py-1 pr-2">Faction</th>
                 <th className="py-1 px-1.5 text-right">Killed</th>
                 <th className="py-1 px-1.5 text-right">Lost</th>
@@ -2275,7 +2275,7 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
                 return (
                   <tr
                     key={r.f.id}
-                    className={`border-b border-slate-800/80 last:border-b-0 ${
+                    className={`border-b border-[#3A2E22]/80 last:border-b-0 ${
                       r.isWinner ? 'bg-[#B48A3E]/10' : ''
                     }`}>
                     <td className="py-1.5 pr-2 font-bold whitespace-nowrap">
@@ -2287,21 +2287,21 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
                         {r.house.shortName}
                         {r.f.isHuman ? ' (You)' : ''}
                       </span>
-                      <span className="ml-1 px-1 rounded bg-slate-800 text-[8px] text-[#FDE68A]">
+                      <span className="ml-1 px-1 rounded bg-[#261E16] text-[8px] text-[#FDE68A]">
                         {r.teamBadge}
                       </span>
                     </td>
-                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.f.unitsKilled === maxK ? 'text-[#5EEAD4]' : ''}`}>
+                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.f.unitsKilled === maxK ? 'text-[#E8C87A]' : ''}`}>
                       {r.f.unitsKilled}
                     </td>
-                    <td className="py-1.5 px-1.5 text-right text-slate-300">{r.f.unitsLost}</td>
-                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.f.buildingsRazed === maxR ? 'text-[#5EEAD4]' : ''}`}>
+                    <td className="py-1.5 px-1.5 text-right text-[#D4C3A6]">{r.f.unitsLost}</td>
+                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.f.buildingsRazed === maxR ? 'text-[#E8C87A]' : ''}`}>
                       {r.f.buildingsRazed}
                     </td>
-                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.f.peakArmySize === maxP ? 'text-[#5EEAD4]' : ''}`}>
+                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.f.peakArmySize === maxP ? 'text-[#E8C87A]' : ''}`}>
                       {r.f.peakArmySize}
                     </td>
-                    <td className="py-1.5 px-1.5 text-right text-slate-200">{r.f.unitsTrained}</td>
+                    <td className="py-1.5 px-1.5 text-right text-[#EAE0CC]">{r.f.unitsTrained}</td>
                     {isCrownGuardActive(world) && (
                       <td className={`py-1.5 pl-1.5 text-right font-bold ${r.sovAlive ? 'text-yellow-300' : 'text-red-400'}`}>
                         {r.sovAlive ? '👑 Alive' : 'Fallen'}
@@ -2317,7 +2317,7 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
         {tab === 'economy' && (
           <table className="w-full text-left border-collapse text-[10px] sm:text-[11px] min-w-[440px]">
             <thead>
-              <tr className="text-[9px] uppercase text-slate-400 border-b border-slate-700">
+              <tr className="text-[9px] uppercase text-[#A6947A] border-b border-[#4D3D2D]">
                 <th className="py-1 pr-2">Faction</th>
                 <th className="py-1 px-1.5 text-right">Food</th>
                 <th className="py-1 px-1.5 text-right">Wood</th>
@@ -2337,7 +2337,7 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
                 return (
                   <tr
                     key={r.f.id}
-                    className={`border-b border-slate-800/80 last:border-b-0 ${
+                    className={`border-b border-[#3A2E22]/80 last:border-b-0 ${
                       r.isWinner ? 'bg-[#B48A3E]/10' : ''
                     }`}>
                     <td className="py-1.5 pr-2 font-bold whitespace-nowrap">
@@ -2349,23 +2349,23 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
                         {r.house.shortName}
                         {r.f.isHuman ? ' (You)' : ''}
                       </span>
-                      <span className="ml-1 px-1 rounded bg-slate-800 text-[8px] text-[#FDE68A]">
+                      <span className="ml-1 px-1 rounded bg-[#261E16] text-[8px] text-[#FDE68A]">
                         {r.teamBadge}
                       </span>
                     </td>
-                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.f.totalGathered.food === maxF ? 'text-[#5EEAD4]' : ''}`}>
+                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.f.totalGathered.food === maxF ? 'text-[#E8C87A]' : ''}`}>
                       {r.f.totalGathered.food}
                     </td>
-                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.f.totalGathered.wood === maxW ? 'text-[#5EEAD4]' : ''}`}>
+                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.f.totalGathered.wood === maxW ? 'text-[#E8C87A]' : ''}`}>
                       {r.f.totalGathered.wood}
                     </td>
                     <td className={`py-1.5 px-1.5 text-right font-bold ${r.f.totalGathered.gold === maxG ? 'text-[#FDE047]' : ''}`}>
                       {r.f.totalGathered.gold}
                     </td>
-                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.f.totalGathered.stone === maxS ? 'text-[#5EEAD4]' : ''}`}>
+                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.f.totalGathered.stone === maxS ? 'text-[#E8C87A]' : ''}`}>
                       {r.f.totalGathered.stone}
                     </td>
-                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.f.tradeGoldEarned === maxT && r.f.tradeGoldEarned > 0 ? 'text-[#FDE047]' : 'text-slate-300'}`}>
+                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.f.tradeGoldEarned === maxT && r.f.tradeGoldEarned > 0 ? 'text-[#FDE047]' : 'text-[#D4C3A6]'}`}>
                       {r.f.tradeGoldEarned}
                     </td>
                     <td className="py-1.5 pl-1.5 text-right font-bold text-yellow-300">
@@ -2381,7 +2381,7 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
         {tab === 'naval' && (
           <table className="w-full text-left border-collapse text-[10px] sm:text-[11px] min-w-[420px]">
             <thead>
-              <tr className="text-[9px] uppercase text-slate-400 border-b border-slate-700">
+              <tr className="text-[9px] uppercase text-[#A6947A] border-b border-[#4D3D2D]">
                 <th className="py-1 pr-2">Faction</th>
                 <th className="py-1 px-1.5 text-right">Ships</th>
                 <th className="py-1 px-1.5 text-right">Sunk</th>
@@ -2397,7 +2397,7 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
                 return (
                   <tr
                     key={r.f.id}
-                    className={`border-b border-slate-800/80 last:border-b-0 ${
+                    className={`border-b border-[#3A2E22]/80 last:border-b-0 ${
                       r.isWinner ? 'bg-[#B48A3E]/10' : ''
                     }`}>
                     <td className="py-1.5 pr-2 font-bold whitespace-nowrap">
@@ -2409,19 +2409,19 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
                         {r.house.shortName}
                         {r.f.isHuman ? ' (You)' : ''}
                       </span>
-                      <span className="ml-1 px-1 rounded bg-slate-800 text-[8px] text-[#FDE68A]">
+                      <span className="ml-1 px-1 rounded bg-[#261E16] text-[8px] text-[#FDE68A]">
                         {r.teamBadge}
                       </span>
                     </td>
-                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.f.shipsBuilt === maxSh && r.f.shipsBuilt > 0 ? 'text-[#5EEAD4]' : ''}`}>
+                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.f.shipsBuilt === maxSh && r.f.shipsBuilt > 0 ? 'text-[#E8C87A]' : ''}`}>
                       {r.f.shipsBuilt}
                     </td>
-                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.f.shipsSunk === maxSk && r.f.shipsSunk > 0 ? 'text-[#5EEAD4]' : ''}`}>
+                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.f.shipsSunk === maxSk && r.f.shipsSunk > 0 ? 'text-[#E8C87A]' : ''}`}>
                       {r.f.shipsSunk}
                     </td>
-                    <td className="py-1.5 px-1.5 text-right text-slate-200">{r.f.fishHarvested}</td>
-                    <td className="py-1.5 px-1.5 text-right text-slate-200">{r.f.troopsFerried}</td>
-                    <td className="py-1.5 pl-1.5 text-right text-slate-200">{r.f.amphibiousLandings}</td>
+                    <td className="py-1.5 px-1.5 text-right text-[#EAE0CC]">{r.f.fishHarvested}</td>
+                    <td className="py-1.5 px-1.5 text-right text-[#EAE0CC]">{r.f.troopsFerried}</td>
+                    <td className="py-1.5 pl-1.5 text-right text-[#EAE0CC]">{r.f.amphibiousLandings}</td>
                   </tr>
                 );
               })}
@@ -2432,7 +2432,7 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
         {tab === 'technology' && (
           <table className="w-full text-left border-collapse text-[10px] sm:text-[11px] min-w-[420px]">
             <thead>
-              <tr className="text-[9px] uppercase text-slate-400 border-b border-slate-700">
+              <tr className="text-[9px] uppercase text-[#A6947A] border-b border-[#4D3D2D]">
                 <th className="py-1 pr-2">Faction</th>
                 <th className="py-1 px-1.5 text-right">Era</th>
                 <th className="py-1 px-1.5 text-right">Techs</th>
@@ -2446,7 +2446,7 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
                 return (
                   <tr
                     key={r.f.id}
-                    className={`border-b border-slate-800/80 last:border-b-0 ${
+                    className={`border-b border-[#3A2E22]/80 last:border-b-0 ${
                       r.isWinner ? 'bg-[#B48A3E]/10' : ''
                     }`}>
                     <td className="py-1.5 pr-2 font-bold whitespace-nowrap">
@@ -2458,20 +2458,20 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
                         {r.house.shortName}
                         {r.f.isHuman ? ' (You)' : ''}
                       </span>
-                      <span className="ml-1 px-1 rounded bg-slate-800 text-[8px] text-[#FDE68A]">
+                      <span className="ml-1 px-1 rounded bg-[#261E16] text-[8px] text-[#FDE68A]">
                         {r.teamBadge}
                       </span>
                     </td>
                     <td className="py-1.5 px-1.5 text-right font-semibold text-amber-200 whitespace-nowrap">
                       {ERA_DEFS[r.f.era].shortName} ({ERA_DEFS[r.f.era].roman})
                     </td>
-                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.techCount === maxTech ? 'text-[#5EEAD4]' : ''}`}>
+                    <td className={`py-1.5 px-1.5 text-right font-bold ${r.techCount === maxTech ? 'text-[#E8C87A]' : ''}`}>
                       {r.techCount}
                     </td>
                     <td className="py-1.5 px-1.5 text-right font-bold text-[#FDE68A]">
                       {r.score.technology}
                     </td>
-                    <td className="py-1.5 pl-2 text-right text-[9px] text-slate-300 whitespace-nowrap">
+                    <td className="py-1.5 pl-2 text-right text-[9px] text-[#D4C3A6] whitespace-nowrap">
                       {formatEraTimes(r.f.erasReachedAt)}
                     </td>
                   </tr>
@@ -2485,7 +2485,7 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
               <div className="flex items-center gap-1">
-                <Activity size={12} className="text-[#5EEAD4]" />
+                <Activity size={12} className="text-[#E8C87A]" />
                 {(['scores', 'armies', 'economies'] as const).map((m) => (
                   <button
                     key={m}
@@ -2493,8 +2493,8 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
                     onClick={() => setTimelineMetric(m)}
                     className={`px-2 py-0.5 rounded border text-[9px] font-bold uppercase ${
                       timelineMetric === m
-                        ? 'bg-[#B48A3E] border-[#FEF08A] text-slate-950'
-                        : 'bg-[#0F172A] border-slate-700 text-slate-300'
+                        ? 'bg-[#B48A3E] border-[#FEF08A] text-[#1A120A]'
+                        : 'bg-[#1B150F] border-[#4D3D2D] text-[#D4C3A6]'
                     }`}>
                     {m === 'scores' ? 'Score' : m === 'armies' ? 'Army' : 'Economy'}
                   </button>
@@ -2508,9 +2508,9 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
                 ))}
               </div>
             </div>
-            <svg viewBox="0 0 300 108" className="w-full h-32 bg-[#0B111C] rounded border border-slate-800">
-              <line x1="12" y1="26" x2="288" y2="26" stroke="#1E293B" strokeDasharray="3 3" />
-              <line x1="12" y1="60" x2="288" y2="60" stroke="#1E293B" strokeDasharray="3 3" />
+            <svg viewBox="0 0 300 108" className="w-full h-32 bg-[#130E0A] rounded border border-[#3A2E22]">
+              <line x1="12" y1="26" x2="288" y2="26" stroke="#4D3D2D" strokeDasharray="3 3" />
+              <line x1="12" y1="60" x2="288" y2="60" stroke="#4D3D2D" strokeDasharray="3 3" />
               <line x1="12" y1="94" x2="288" y2="94" stroke="#334155" />
 
               {factionRows.map((r) => (
@@ -2524,7 +2524,7 @@ export const PostGameStatsCard: React.FC<PostGameStatsProps> = ({
                 />
               ))}
             </svg>
-            <div className="flex justify-between text-[10px] text-slate-400">
+            <div className="flex justify-between text-[10px] text-[#A6947A]">
               <span className="flex items-center gap-1">
                 <Clock size={11} /> 0:00
               </span>

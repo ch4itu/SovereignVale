@@ -1106,7 +1106,7 @@ export default function App() {
         minute: '2-digit',
       });
       setSaveStatusMsg(`Match saved locally at ${timeStr}!`);
-      addBanner(w, `Match saved at ${timeStr}!`, '#5EEAD4');
+      addBanner(w, `Match saved at ${timeStr}!`, '#E8C87A');
       gameAudio.playConfirmSelect();
     } else {
       setSaveStatusMsg(res.error ?? 'Could not save match.');
@@ -1671,7 +1671,7 @@ export default function App() {
           addBanner(
             w,
             'Garrison: Click a Keep Hall, Citadel, Spire or Barge (or press G again for nearest shelter)',
-            '#5EEAD4',
+            '#E8C87A',
           );
           gameAudio.playCrispClick();
         }
@@ -3142,7 +3142,7 @@ export default function App() {
       addBanner(
         w,
         'Garrison: Click a Keep Hall, Citadel, Spire or Barge (or tap Garrison again for nearest shelter)',
-        '#5EEAD4',
+        '#E8C87A',
       );
       gameAudio.playCrispClick();
     }
@@ -3350,7 +3350,7 @@ export default function App() {
 
   return (
     <div
-      className={`fixed inset-0 w-screen overflow-hidden touch-none select-none flex flex-col bg-[#0E131B] text-[#F5E6C8] ${
+      className={`fixed inset-0 w-screen overflow-hidden touch-none select-none flex flex-col bg-[#120E0A] text-[#F5E6C8] ${
         isTheaterMode ? 'z-[9999]' : ''
       }`}
       style={{
@@ -3366,13 +3366,13 @@ export default function App() {
         paddingRight: 'env(safe-area-inset-right, 0px)',
       }}>
       {!assetsReady && (
-        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-[#0E131B] text-[#F5E6C8] gap-3">
+        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-[#120E0A] text-[#F5E6C8] gap-3">
           <div
             className="text-2xl font-bold tracking-widest text-[#EAB308]"
             style={{fontFamily: THEME.fontDisplay}}>
             SOVEREIGN VALE
           </div>
-          <div className="text-xs text-slate-400">
+          <div className="text-xs text-[#A6947A]">
             Preparing Highland Steppe &amp; Stronghold Forces...
           </div>
         </div>
@@ -3389,7 +3389,7 @@ export default function App() {
       {/* TOP RESOURCE BAR (<header>) — Hidden on AoE2 Main Menu Start Screen so Home Screen is full-bleed */}
       {gameState.status !== 'START' && (
       <header
-        className={`w-full max-w-full overflow-x-hidden bg-gradient-to-b from-[#172030] to-[#0E1522] border-b-2 border-[#C89B49]/85 z-20 shrink-0 shadow-[inset_0_-1px_0_rgba(253,230,138,0.18)] ${
+        className={`w-full max-w-full overflow-x-hidden bg-gradient-to-b from-[#261D14] to-[#17110C] border-b-2 border-[#C89B49]/85 z-20 shrink-0 shadow-[inset_0_-1px_0_rgba(253,230,138,0.18)] ${
           isPortrait
             ? `flex flex-col gap-1 px-2 ${isTheaterMode ? 'py-0.5' : 'py-1'}`
             : `flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1 px-2 sm:px-3 ${
@@ -3401,20 +3401,20 @@ export default function App() {
             {/* PORTRAIT ROW 1: Compact Wood, Food, Gold, Stone & Population (fits 360px cleanly) */}
             <div className="w-full flex flex-wrap items-center justify-between gap-1 min-w-0">
               <div className="flex flex-wrap items-center gap-1 min-w-0">
-                <span className="px-1.5 py-0.5 rounded bg-[#162032] border border-[#B48A3E]/40 text-[10px] whitespace-nowrap font-semibold">
+                <span className="px-1.5 py-0.5 rounded bg-[#241C14] border border-[#B48A3E]/40 text-[10px] whitespace-nowrap font-semibold">
                   <span className="text-lime-400">W</span>{' '}
                   {hudSnap.infiniteResources ? '∞' : hudSnap.wood}
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-[#162032] border border-[#B48A3E]/40 text-[10px] whitespace-nowrap font-semibold">
+                <span className="px-1.5 py-0.5 rounded bg-[#241C14] border border-[#B48A3E]/40 text-[10px] whitespace-nowrap font-semibold">
                   <span className="text-rose-400">F</span>{' '}
                   {hudSnap.infiniteResources ? '∞' : hudSnap.food}
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-[#162032] border border-[#B48A3E]/40 text-[10px] whitespace-nowrap font-semibold">
+                <span className="px-1.5 py-0.5 rounded bg-[#241C14] border border-[#B48A3E]/40 text-[10px] whitespace-nowrap font-semibold">
                   <span className="text-yellow-400">G</span>{' '}
                   {hudSnap.infiniteResources ? '∞' : hudSnap.gold}
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-[#162032] border border-[#B48A3E]/40 text-[10px] whitespace-nowrap font-semibold">
-                  <span className="text-slate-300">S</span>{' '}
+                <span className="px-1.5 py-0.5 rounded bg-[#241C14] border border-[#B48A3E]/40 text-[10px] whitespace-nowrap font-semibold">
+                  <span className="text-[#D4C3A6]">S</span>{' '}
                   {hudSnap.infiniteResources ? '∞' : hudSnap.stone}
                 </span>
               </div>
@@ -3428,7 +3428,7 @@ export default function App() {
                         color: '#FECACA',
                       }
                     : {
-                        backgroundColor: '#162032',
+                        backgroundColor: '#241C14',
                         borderColor: `${TEAM_COLOR_DEFS[hudSnap.playerColor].primary}88`,
                         color: TEAM_COLOR_DEFS[hudSnap.playerColor].light,
                       }
@@ -3446,7 +3446,7 @@ export default function App() {
                 {gameState.status === 'PLAYING' && (
                   <span
                     title={`${MAP_DEFS[hudSnap.mapType].name} • ${hudSnap.mapWidth}×${hudSnap.mapHeight}`}
-                    className="px-1.5 py-0.5 rounded bg-[#162032] border border-slate-700 text-[10px] whitespace-nowrap font-semibold text-[#5EEAD4]">
+                    className="px-1.5 py-0.5 rounded bg-[#241C14] border border-[#4D3D2D] text-[10px] whitespace-nowrap font-semibold text-[#E8C87A]">
                     {hudSnap.mapWidth}×{hudSnap.mapHeight}
                   </span>
                 )}
@@ -3459,10 +3459,10 @@ export default function App() {
                       title="Cycle Game Speed (1.0x / 1.5x / 2.0x)"
                       className={`px-1.5 py-0.5 rounded border text-[10px] whitespace-nowrap font-bold transition-colors ${
                         speedMult >= 2.0
-                          ? 'bg-[#B48A3E] border-[#FDE68A] text-slate-950'
+                          ? 'bg-[#B48A3E] border-[#FDE68A] text-[#1A120A]'
                           : speedMult > 1.0
                             ? 'bg-[#2A2213] border-[#B48A3E] text-[#FEF08A]'
-                            : 'bg-[#162032] border-slate-600 text-[#FDE68A]'
+                            : 'bg-[#241C14] border-[#634F3A] text-[#FDE68A]'
                       }`}>
                       {speedMult.toFixed(1)}x
                     </button>
@@ -3475,8 +3475,8 @@ export default function App() {
                       aria-label={isSimPaused ? 'Resume Simulation' : 'Pause Simulation'}
                       className={`px-1.5 py-0.5 rounded border text-[10px] whitespace-nowrap font-bold flex items-center ${
                         isSimPaused
-                          ? 'bg-[#EAB308] border-[#FEF08A] text-slate-950'
-                          : 'bg-[#162032] border-slate-600 text-[#F5E6C8]'
+                          ? 'bg-[#EAB308] border-[#FEF08A] text-[#1A120A]'
+                          : 'bg-[#241C14] border-[#634F3A] text-[#F5E6C8]'
                       }`}>
                       {isSimPaused ? <Play size={11} /> : <Pause size={11} />}
                     </button>
@@ -3484,7 +3484,7 @@ export default function App() {
                 )}
 
                 {hudSnap.treatyRemaining > 0 && gameState.status === 'PLAYING' && (
-                  <span className="px-1.5 py-0.5 rounded bg-teal-950/90 border border-[#5EEAD4] text-[10px] whitespace-nowrap font-bold text-[#5EEAD4]">
+                  <span className="px-1.5 py-0.5 rounded bg-[#261D12]/90 border border-[#C89B49] text-[10px] whitespace-nowrap font-bold text-[#E8C87A]">
                     {formatTime(hudSnap.treatyRemaining)}
                   </span>
                 )}
@@ -3517,7 +3517,7 @@ export default function App() {
                     onClick={() => setIsCheatConsoleOpen((prev) => !prev)}
                     className={`px-1.5 py-0.5 rounded border text-[10px] font-bold whitespace-nowrap flex items-center ${
                       isCheatConsoleOpen
-                        ? 'bg-purple-500 border-purple-200 text-slate-950'
+                        ? 'bg-purple-500 border-purple-200 text-[#1A120A]'
                         : 'bg-purple-950/70 border-purple-400 text-purple-200'
                     }`}>
                     <Sparkles size={11} />
@@ -3530,8 +3530,8 @@ export default function App() {
                     onClick={() => setIsAlliesMenuOpen((prev) => !prev)}
                     className={`px-1.5 py-0.5 rounded border text-[10px] font-bold whitespace-nowrap flex items-center gap-0.5 ${
                       isAlliesMenuOpen
-                        ? 'bg-[#14B8A6] border-[#FEF08A] text-slate-950'
-                        : 'bg-[#13292C] border-[#14B8A6]/80 text-[#5EEAD4]'
+                        ? 'bg-[#8F261A] border-[#E6C272] text-[#FFF6DC]'
+                        : 'bg-[#2B2216] border-[#B48A3E]/85 text-[#E8C87A]'
                     }`}>
                     <Shield size={10} />
                     <span>Allies</span>
@@ -3545,8 +3545,8 @@ export default function App() {
                     aria-label="Toggle Diplomacy Scores"
                     className={`px-1.5 py-0.5 rounded border text-[10px] font-bold whitespace-nowrap flex items-center gap-0.5 ${
                       showDiplomacyWidget
-                        ? 'bg-[#B48A3E] border-[#FEF08A] text-slate-950'
-                        : 'bg-[#162032] border-[#B48A3E]/60 text-[#FDE68A]'
+                        ? 'bg-[#B48A3E] border-[#FEF08A] text-[#1A120A]'
+                        : 'bg-[#241C14] border-[#B48A3E]/60 text-[#FDE68A]'
                     }`}>
                     <Trophy size={10} />
                     <span className="max-[400px]:hidden">Scores</span>
@@ -3561,8 +3561,8 @@ export default function App() {
                     onClick={() => setIsMpChatOpen((prev) => !prev)}
                     className={`px-1.5 py-1 rounded border text-[10px] font-bold flex items-center gap-1 ${
                       isMpChatOpen
-                        ? 'bg-[#14B8A6] border-[#FEF08A] text-slate-950'
-                        : 'bg-[#13292C] border-[#14B8A6]/80 text-[#5EEAD4]'
+                        ? 'bg-[#8F261A] border-[#E6C272] text-[#FFF6DC]'
+                        : 'bg-[#2B2216] border-[#B48A3E]/85 text-[#E8C87A]'
                     }`}>
                     <span>Chat</span>
                   </button>
@@ -3574,8 +3574,8 @@ export default function App() {
                   title={isFullscreenActive ? 'Exit Fullscreen' : 'Enter Fullscreen'}
                   className={`px-2 py-1 rounded border text-[10px] font-bold flex items-center justify-center active:scale-95 transition-colors ${
                     isFullscreenActive
-                      ? 'bg-[#B48A3E] border-[#FEF08A] text-slate-950'
-                      : 'bg-[#1E293B] hover:bg-[#334155] border-[#B48A3E]/80 text-[#FDE68A]'
+                      ? 'bg-[#B48A3E] border-[#FEF08A] text-[#1A120A]'
+                      : 'bg-[#2E2318] hover:bg-[#3F3122] border-[#B48A3E]/80 text-[#FDE68A]'
                   }`}>
                   <FullscreenIcon active={isFullscreenActive} size={13} />
                 </button>
@@ -3589,7 +3589,7 @@ export default function App() {
                   }}
                   aria-label="Options and Pause Menu"
                   title="Options & Pause Menu"
-                  className="px-2 py-1 rounded bg-[#1E293B] hover:bg-[#334155] border border-[#B48A3E] text-[#F5E6C8] text-[10px] font-bold flex items-center gap-1 transition-colors">
+                  className="px-2 py-1 rounded bg-[#2E2318] hover:bg-[#3F3122] border border-[#B48A3E] text-[#F5E6C8] text-[10px] font-bold flex items-center gap-1 transition-colors">
                   <Settings size={13} className="text-[#EAB308]" />
                   <span>Menu</span>
                 </button>
@@ -3601,20 +3601,20 @@ export default function App() {
             <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
               {/* Four Highland Resources */}
               <div className="flex flex-wrap items-center gap-1 min-w-0">
-                <span className="px-1.5 py-0.5 rounded bg-[#162032] border border-[#B48A3E]/40 text-[10px] sm:text-xs whitespace-nowrap font-semibold">
+                <span className="px-1.5 py-0.5 rounded bg-[#241C14] border border-[#B48A3E]/40 text-[10px] sm:text-xs whitespace-nowrap font-semibold">
                   <span className="text-lime-400">W</span>{' '}
                   {hudSnap.infiniteResources ? '∞' : hudSnap.wood}
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-[#162032] border border-[#B48A3E]/40 text-[10px] sm:text-xs whitespace-nowrap font-semibold">
+                <span className="px-1.5 py-0.5 rounded bg-[#241C14] border border-[#B48A3E]/40 text-[10px] sm:text-xs whitespace-nowrap font-semibold">
                   <span className="text-rose-400">F</span>{' '}
                   {hudSnap.infiniteResources ? '∞' : hudSnap.food}
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-[#162032] border border-[#B48A3E]/40 text-[10px] sm:text-xs whitespace-nowrap font-semibold">
+                <span className="px-1.5 py-0.5 rounded bg-[#241C14] border border-[#B48A3E]/40 text-[10px] sm:text-xs whitespace-nowrap font-semibold">
                   <span className="text-yellow-400">G</span>{' '}
                   {hudSnap.infiniteResources ? '∞' : hudSnap.gold}
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-[#162032] border border-[#B48A3E]/40 text-[10px] sm:text-xs whitespace-nowrap font-semibold">
-                  <span className="text-slate-300">S</span>{' '}
+                <span className="px-1.5 py-0.5 rounded bg-[#241C14] border border-[#B48A3E]/40 text-[10px] sm:text-xs whitespace-nowrap font-semibold">
+                  <span className="text-[#D4C3A6]">S</span>{' '}
                   {hudSnap.infiniteResources ? '∞' : hudSnap.stone}
                 </span>
               </div>
@@ -3631,7 +3631,7 @@ export default function App() {
                           color: '#FECACA',
                         }
                       : {
-                          backgroundColor: '#162032',
+                          backgroundColor: '#241C14',
                           borderColor: `${TEAM_COLOR_DEFS[hudSnap.playerColor].primary}88`,
                           color: TEAM_COLOR_DEFS[hudSnap.playerColor].light,
                         }
@@ -3645,7 +3645,7 @@ export default function App() {
                   </span>
                   {ERA_DEFS[hudSnap.era].roman}
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-[#162032] border border-slate-700 text-[10px] sm:text-xs whitespace-nowrap text-slate-300 flex items-center gap-1 max-[400px]:hidden">
+                <span className="px-1.5 py-0.5 rounded bg-[#241C14] border border-[#4D3D2D] text-[10px] sm:text-xs whitespace-nowrap text-[#D4C3A6] flex items-center gap-1 max-[400px]:hidden">
                   <Clock size={11} className="text-[#B48A3E]" />
                   {hudSnap.victoryCondition === 'time_limit'
                     ? formatTime(hudSnap.timeLimitRemaining)
@@ -3656,7 +3656,7 @@ export default function App() {
                 {gameState.status === 'PLAYING' && (
                   <span
                     title={`Active Map: ${MAP_DEFS[hudSnap.mapType].name} • ${hudSnap.mapWidth}×${hudSnap.mapHeight} tiles`}
-                    className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded bg-[#162032] border border-[#B48A3E]/55 text-[10px] sm:text-xs whitespace-nowrap font-semibold text-[#5EEAD4]">
+                    className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded bg-[#241C14] border border-[#B48A3E]/55 text-[10px] sm:text-xs whitespace-nowrap font-semibold text-[#E8C87A]">
                     <span className="hidden lg:inline text-[#F5E6C8] mr-1">
                       {MAP_DEFS[hudSnap.mapType].name} •
                     </span>
@@ -3671,7 +3671,7 @@ export default function App() {
                 {hudSnap.treatyRemaining > 0 && gameState.status === 'PLAYING' && (
                   <span
                     title="Peace Treaty active — no combat or midline crossing until timer reaches 0:00"
-                    className="px-1.5 py-0.5 rounded bg-teal-950/90 border border-[#5EEAD4] text-[10px] sm:text-xs whitespace-nowrap font-bold text-[#5EEAD4]">
+                    className="px-1.5 py-0.5 rounded bg-[#261D12]/90 border border-[#C89B49] text-[10px] sm:text-xs whitespace-nowrap font-bold text-[#E8C87A]">
                     Treaty {formatTime(hudSnap.treatyRemaining)}
                   </span>
                 )}
@@ -3716,10 +3716,10 @@ export default function App() {
                       title="Cycle Game Speed (1.0x Normal / 1.5x Fast / 2.0x Very Fast)"
                       className={`px-1.5 py-0.5 rounded border text-[10px] sm:text-xs whitespace-nowrap font-bold transition-colors ${
                         speedMult >= 2.0
-                          ? 'bg-[#B48A3E] border-[#FDE68A] text-slate-950'
+                          ? 'bg-[#B48A3E] border-[#FDE68A] text-[#1A120A]'
                           : speedMult > 1.0
                             ? 'bg-[#2A2213] hover:bg-[#3A2F1B] border-[#B48A3E] text-[#FEF08A]'
-                            : 'bg-[#162032] hover:bg-[#1E293B] border-slate-600 text-[#FDE68A]'
+                            : 'bg-[#241C14] hover:bg-[#2E2318] border-[#634F3A] text-[#FDE68A]'
                       }`}>
                       {speedMult.toFixed(1)}x
                     </button>
@@ -3734,8 +3734,8 @@ export default function App() {
                       title={isSimPaused ? 'Resume Match (F3)' : 'Pause Match (F3)'}
                       className={`px-1.5 py-0.5 rounded border text-[10px] sm:text-xs whitespace-nowrap font-bold flex items-center gap-0.5 transition-colors ${
                         isSimPaused
-                          ? 'bg-[#EAB308] border-[#FEF08A] text-slate-950'
-                          : 'bg-[#162032] hover:bg-[#1E293B] border-slate-600 text-[#F5E6C8]'
+                          ? 'bg-[#EAB308] border-[#FEF08A] text-[#1A120A]'
+                          : 'bg-[#241C14] hover:bg-[#2E2318] border-[#634F3A] text-[#F5E6C8]'
                       }`}>
                       {isSimPaused ? <Play size={11} /> : <Pause size={11} />}
                     </button>
@@ -3746,8 +3746,8 @@ export default function App() {
                         title={`Online Room ${mpRoomCode} (${mpPeers.length} players) — Toggle Chat`}
                         className={`px-2 py-0.5 rounded border text-[10px] sm:text-xs whitespace-nowrap font-bold flex items-center gap-1 transition-colors ${
                           isMpChatOpen
-                            ? 'bg-[#14B8A6] border-[#FEF08A] text-slate-950'
-                            : 'bg-[#13292C] hover:bg-[#1C3C40] border-[#14B8A6]/80 text-[#5EEAD4]'
+                            ? 'bg-[#8F261A] border-[#E6C272] text-[#FFF6DC]'
+                            : 'bg-[#2B2216] hover:bg-[#3A2E1E] border-[#B48A3E]/85 text-[#E8C87A]'
                         }`}>
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                         <span>{mpRoomCode}</span>
@@ -3776,7 +3776,7 @@ export default function App() {
                       className={`px-1.5 py-0.5 rounded border text-[10px] sm:text-xs font-bold whitespace-nowrap transition-colors ${
                         hudSnap.idleSettlers > 0
                           ? 'bg-amber-500/30 border-amber-400 text-amber-200 animate-pulse hover:bg-amber-500/45'
-                          : 'bg-[#162032] border-slate-700 text-slate-400 hover:border-slate-500'
+                          : 'bg-[#241C14] border-[#4D3D2D] text-[#A6947A] hover:border-[#8C704B]'
                       }`}>
                       Idle {hudSnap.idleSettlers}
                     </button>
@@ -3784,7 +3784,7 @@ export default function App() {
                       type="button"
                       onClick={handleSelectAllMilitary}
                       title="Select All Military Units"
-                      className="px-1.5 py-0.5 rounded bg-[#14B8A6]/20 hover:bg-[#14B8A6]/35 border border-[#14B8A6]/70 text-[10px] sm:text-xs font-bold text-[#5EEAD4] whitespace-nowrap">
+                      className="px-1.5 py-0.5 rounded bg-[#8F261A]/20 hover:bg-[#8F261A]/35 border border-[#C89B49]/80 text-[10px] sm:text-xs font-bold text-[#E8C87A] whitespace-nowrap">
                       Mil {hudSnap.militaryCount}
                     </button>
                     {hudSnap.hasKeepHall && (
@@ -3798,7 +3798,7 @@ export default function App() {
                         }
                         className={`px-1.5 py-0.5 rounded border text-[10px] sm:text-xs font-bold whitespace-nowrap transition-colors ${
                           hudSnap.keepRallyHornActive
-                            ? 'bg-[#EAB308] border-[#FEF08A] text-slate-950 animate-pulse'
+                            ? 'bg-[#EAB308] border-[#FEF08A] text-[#1A120A] animate-pulse'
                             : 'bg-[#2A2013] hover:bg-[#3B2D1A] border-[#B48A3E]/80 text-[#FEF08A]'
                         }`}>
                         {hudSnap.keepRallyHornActive ? 'Clear' : 'Horn'}
@@ -3837,7 +3837,7 @@ export default function App() {
                     title="Open Sovereign Command Console (Enter)"
                     className={`px-1.5 py-0.5 rounded border text-[10px] sm:text-xs font-bold whitespace-nowrap flex items-center gap-1 ${
                       isCheatConsoleOpen
-                        ? 'bg-purple-500 border-purple-200 text-slate-950'
+                        ? 'bg-purple-500 border-purple-200 text-[#1A120A]'
                         : 'bg-purple-950/70 hover:bg-purple-900/70 border-purple-400 text-purple-200'
                     }`}>
                     <Sparkles size={11} />
@@ -3853,8 +3853,8 @@ export default function App() {
                     title="Open Allied Team Commands (Defend, Joint Attack, Tribute, Trade)"
                     className={`px-1.5 py-0.5 rounded border text-[10px] sm:text-xs font-bold whitespace-nowrap flex items-center gap-1 transition-colors ${
                       isAlliesMenuOpen
-                        ? 'bg-[#14B8A6] border-[#FEF08A] text-slate-950'
-                        : 'bg-[#13292C] hover:bg-[#1B3A3E] border-[#14B8A6]/80 text-[#5EEAD4]'
+                        ? 'bg-[#8F261A] border-[#E6C272] text-[#FFF6DC]'
+                        : 'bg-[#2B2216] hover:bg-[#1B3A3E] border-[#B48A3E]/85 text-[#E8C87A]'
                     }`}>
                     <Shield size={11} />
                     <span>Allies</span>
@@ -3869,8 +3869,8 @@ export default function App() {
                     title="Toggle Diplomacy & Live Scores Panel"
                     className={`px-1.5 py-0.5 rounded border text-[10px] sm:text-xs font-bold whitespace-nowrap flex items-center gap-1 transition-colors ${
                       showDiplomacyWidget
-                        ? 'bg-[#B48A3E] border-[#FEF08A] text-slate-950'
-                        : 'bg-[#162032] hover:bg-[#1E293B] border-[#B48A3E]/60 text-[#FDE68A]'
+                        ? 'bg-[#B48A3E] border-[#FEF08A] text-[#1A120A]'
+                        : 'bg-[#241C14] hover:bg-[#2E2318] border-[#B48A3E]/60 text-[#FDE68A]'
                     }`}>
                     <Trophy size={11} />
                     <span>Scores</span>
@@ -3888,8 +3888,8 @@ export default function App() {
                 title={isFullscreenActive ? 'Exit Fullscreen' : 'Enter Fullscreen'}
                 className={`px-2 py-1 rounded border text-xs font-bold flex items-center justify-center transition-colors active:scale-95 ${
                   isFullscreenActive
-                    ? 'bg-[#B48A3E] border-[#FEF08A] text-slate-950'
-                    : 'bg-[#1E293B] hover:bg-[#334155] border-[#B48A3E]/80 text-[#FDE68A]'
+                    ? 'bg-[#B48A3E] border-[#FEF08A] text-[#1A120A]'
+                    : 'bg-[#2E2318] hover:bg-[#3F3122] border-[#B48A3E]/80 text-[#FDE68A]'
                 }`}>
                 <FullscreenIcon active={isFullscreenActive} size={14} />
               </button>
@@ -3902,7 +3902,7 @@ export default function App() {
                   }
                 }}
                 title="Options & Pause Menu (Esc / P)"
-                className="px-2.5 py-1 rounded bg-[#1E293B] hover:bg-[#334155] border border-[#B48A3E] text-[#F5E6C8] text-xs font-bold flex items-center gap-1 transition-colors">
+                className="px-2.5 py-1 rounded bg-[#2E2318] hover:bg-[#3F3122] border border-[#B48A3E] text-[#F5E6C8] text-xs font-bold flex items-center gap-1 transition-colors">
                 <Settings size={14} className="text-[#EAB308]" />
                 <span>Menu</span>
               </button>
@@ -3916,7 +3916,7 @@ export default function App() {
       {iosTipVisible && (
         <div
           role="status"
-          className="fixed top-14 left-1/2 -translate-x-1/2 z-[10000] max-w-[92vw] px-3 py-1.5 rounded-full bg-[#0F172A]/95 border border-[#C89B49] text-[#FEF3C7] text-[11px] font-semibold shadow-2xl flex items-center gap-2">
+          className="fixed top-14 left-1/2 -translate-x-1/2 z-[10000] max-w-[92vw] px-3 py-1.5 rounded-full bg-[#1B150F]/95 border border-[#C89B49] text-[#FEF3C7] text-[11px] font-semibold shadow-2xl flex items-center gap-2">
           <span className="truncate">
             Tip: Add to Home Screen for full-screen play on iOS
           </span>
@@ -3924,7 +3924,7 @@ export default function App() {
             type="button"
             onClick={() => setIosTipVisible(false)}
             aria-label="Dismiss tip"
-            className="w-5 h-5 rounded-full bg-[#1E293B] text-slate-200 flex items-center justify-center shrink-0">
+            className="w-5 h-5 rounded-full bg-[#2E2318] text-[#EAE0CC] flex items-center justify-center shrink-0">
             <X size={12} />
           </button>
         </div>
@@ -3933,10 +3933,10 @@ export default function App() {
       {/* PLAYABLE ISOMETRIC BATTLEFIELD CANVAS */}
       <div
         ref={canvasContainerRef}
-        className="flex-1 w-full min-h-0 relative flex items-center justify-center bg-[#0E131B] overflow-hidden">
+        className="flex-1 w-full min-h-0 relative flex items-center justify-center bg-[#120E0A] overflow-hidden">
         {/* Live Pause Badge (when toggled via || / F3) */}
         {isSimPaused && gameState.status === 'PLAYING' && !isGameMenuOpen && (
-          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1 rounded-full bg-[#0F172A]/95 border-2 border-[#EAB308] shadow-xl">
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1 rounded-full bg-[#1B150F]/95 border-2 border-[#EAB308] shadow-xl">
             <span className="text-[11px] sm:text-xs font-black tracking-wider text-[#FEF08A] whitespace-nowrap">
               {effectiveMobileUi ? 'PAUSED' : 'PAUSED (F3)'}
             </span>
@@ -3945,7 +3945,7 @@ export default function App() {
                 setIsSimPaused(false);
                 gameAudio.playCrispClick();
               }}
-              className="px-2 py-0.5 rounded-full bg-[#14B8A6] hover:bg-[#2DD4BF] text-slate-950 text-[10px] font-black transition-colors">
+              className="px-2 py-0.5 rounded-full bg-gradient-to-b from-[#9E2B1E] to-[#741C13] hover:from-[#B53526] hover:to-[#8A2318] border border-[#E6C272] text-[#FFF6DC] text-[10px] font-black transition-colors">
               Resume
             </button>
           </div>
@@ -3953,7 +3953,7 @@ export default function App() {
 
         {/* Active Tactical Targeting Mode Pill (Attack-Move / Patrol / Garrison) */}
         {hudSnap.commandMode !== 'none' && gameState.status === 'PLAYING' && (
-          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none px-3 py-1 rounded-full bg-[#0F172A]/95 border-2 border-[#FACC15] shadow-lg max-w-[82%]">
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none px-3 py-1 rounded-full bg-[#1B150F]/95 border-2 border-[#FACC15] shadow-lg max-w-[82%]">
             <span className="text-[11px] sm:text-xs font-black tracking-wide text-[#FEF08A] truncate block">
               {hudSnap.commandMode === 'flare'
                 ? effectiveMobileUi
@@ -3998,7 +3998,7 @@ export default function App() {
 
         {/* Non-blocking Transient Tactical Alert Banner */}
         {hudSnap.commandMode === 'none' && hudSnap.alertBanner && gameState.status === 'PLAYING' && !hudSnap.playerSpectating && (
-          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-10 pointer-events-none px-3 py-1 rounded-full bg-[#0F172A]/90 border border-[#B48A3E]/80 shadow-lg max-w-[78%]">
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-10 pointer-events-none px-3 py-1 rounded-full bg-[#1B150F]/90 border border-[#B48A3E]/80 shadow-lg max-w-[78%]">
             <span
               className="text-[11px] sm:text-xs font-bold truncate block"
               style={{color: hudSnap.alertBanner.color}}>
@@ -4009,7 +4009,7 @@ export default function App() {
 
         {/* Team Spectating Banner when Player 0 is Eliminated while an Allied AI Still Fights */}
         {hudSnap.playerSpectating && gameState.status === 'PLAYING' && (
-          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0F172A]/95 border-2 border-[#FDE047] shadow-xl">
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#1B150F]/95 border-2 border-[#FDE047] shadow-xl">
             <span className="text-[11px] sm:text-xs font-bold text-[#FDE047] whitespace-nowrap">
               You Were Eliminated — Watching Team
             </span>
@@ -4064,7 +4064,7 @@ export default function App() {
             const topPx = Math.max(8, hoverInfo.y - 42);
             return (
               <div
-                className="absolute z-20 pointer-events-none px-2.5 py-1 rounded-lg bg-[#0F172A]/95 border border-[#C89B49]/85 shadow-xl flex items-center gap-1.5 text-[11px] whitespace-nowrap"
+                className="absolute z-20 pointer-events-none px-2.5 py-1 rounded-lg bg-[#1B150F]/95 border border-[#C89B49]/85 shadow-xl flex items-center gap-1.5 text-[11px] whitespace-nowrap"
                 style={{left: `${leftPx}px`, top: `${topPx}px`}}>
                 <DiplomacyBadgePill
                   world={worldRef.current}
@@ -4072,7 +4072,7 @@ export default function App() {
                   compact
                 />
                 <span className="font-bold text-[#F5E6C8]">{hoverInfo.name}</span>
-                <span className="text-[10px] text-slate-400">· {houseShort}</span>
+                <span className="text-[10px] text-[#A6947A]">· {houseShort}</span>
                 {hoverInfo.maxHp < 9000 && (
                   <span className="text-[10px] text-emerald-300 font-semibold">
                     {hoverInfo.hp}/{hoverInfo.maxHp}
@@ -4087,7 +4087,7 @@ export default function App() {
           gameState.status === 'PLAYING' &&
           hudSnap.placementType && (
             <div
-              className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 px-2 py-1.5 rounded-full bg-[#0F172A]/95 border-2 border-[#C89B49] shadow-2xl pointer-events-auto max-w-[94%]"
+              className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 px-2 py-1.5 rounded-full bg-[#1B150F]/95 border-2 border-[#C89B49] shadow-2xl pointer-events-auto max-w-[94%]"
               onPointerDown={(e) => e.stopPropagation()}
               onContextMenu={(e) => e.preventDefault()}>
               <button
@@ -4099,8 +4099,8 @@ export default function App() {
                 style={{WebkitTouchCallout: 'none', WebkitUserSelect: 'none'}}
                 className={`min-h-[44px] px-3.5 py-1.5 rounded-full border-2 font-black text-xs whitespace-nowrap active:scale-95 transition-colors ${
                   mobileMultiBuild
-                    ? 'bg-[#14B8A6] border-[#FEF08A] text-slate-950'
-                    : 'bg-[#162032] border-[#B48A3E]/80 text-[#FDE68A]'
+                    ? 'bg-[#8F261A] border-[#E6C272] text-[#FFF6DC]'
+                    : 'bg-[#241C14] border-[#B48A3E]/80 text-[#FDE68A]'
                 }`}>
                 Multi-Build: {mobileMultiBuild ? 'ON' : 'OFF'}
               </button>
@@ -4108,7 +4108,7 @@ export default function App() {
                 type="button"
                 onClick={handleCancelPlacement}
                 style={{WebkitTouchCallout: 'none', WebkitUserSelect: 'none'}}
-                className="min-h-[44px] px-3.5 py-1.5 rounded-full border-2 border-slate-500 bg-[#1E293B] hover:bg-slate-700 text-white font-black text-xs whitespace-nowrap active:scale-95 transition-colors">
+                className="min-h-[44px] px-3.5 py-1.5 rounded-full border-2 border-slate-500 bg-[#2E2318] hover:bg-[#362B20] text-white font-black text-xs whitespace-nowrap active:scale-95 transition-colors">
                 Done
               </button>
             </div>
@@ -4129,12 +4129,12 @@ export default function App() {
               style={{WebkitTouchCallout: 'none', WebkitUserSelect: 'none'}}
               className={`min-h-[44px] px-3.5 py-2 rounded-full border-2 font-black text-xs tracking-wide shadow-xl touch-none select-none active:scale-95 transition-all flex items-center gap-2 ${
                 touchDragMode === 'select'
-                  ? 'bg-[#14B8A6] border-[#FEF08A] text-slate-950'
-                  : 'bg-[#111827]/92 border-[#C89B49] text-[#FDE68A]'
+                  ? 'bg-[#8F261A] border-[#E6C272] text-[#FFF6DC]'
+                  : 'bg-[#1A140E]/92 border-[#C89B49] text-[#FDE68A]'
               }`}>
               <span
                 className={`w-2.5 h-2.5 rounded-full ${
-                  touchDragMode === 'select' ? 'bg-slate-950' : 'bg-[#5EEAD4]'
+                  touchDragMode === 'select' ? 'bg-[#17110B]' : 'bg-[#E8C87A]'
                 }`}
               />
               <span>{touchDragMode === 'select' ? 'Box Select' : 'Pan Mode'}</span>
@@ -4152,7 +4152,7 @@ export default function App() {
               title="Zoom In"
               className={`${
                 effectiveMobileUi ? 'w-11 h-11' : 'w-8 h-8'
-              } rounded-lg bg-[#111827]/85 hover:bg-[#1E293B] border border-[#B48A3E]/80 text-[#FDE68A] font-black text-base flex items-center justify-center shadow-md active:scale-95 transition-transform`}>
+              } rounded-lg bg-[#1A140E]/85 hover:bg-[#2E2318] border border-[#B48A3E]/80 text-[#FDE68A] font-black text-base flex items-center justify-center shadow-md active:scale-95 transition-transform`}>
               +
             </button>
             <button
@@ -4162,7 +4162,7 @@ export default function App() {
               title="Zoom Out"
               className={`${
                 effectiveMobileUi ? 'w-11 h-11' : 'w-8 h-8'
-              } rounded-lg bg-[#111827]/85 hover:bg-[#1E293B] border border-[#B48A3E]/80 text-[#FDE68A] font-black text-base flex items-center justify-center shadow-md active:scale-95 transition-transform`}>
+              } rounded-lg bg-[#1A140E]/85 hover:bg-[#2E2318] border border-[#B48A3E]/80 text-[#FDE68A] font-black text-base flex items-center justify-center shadow-md active:scale-95 transition-transform`}>
               &minus;
             </button>
           </div>
@@ -4258,22 +4258,22 @@ export default function App() {
       {/* IN-GAME MULTIPLAYER CHAT DRAWER */}
       {gameState.status === 'PLAYING' && mpRole !== 'offline' && isMpChatOpen && (
         <div
-          className="fixed left-3 bottom-36 sm:bottom-44 z-30 w-72 sm:w-80 bg-[#0F172A]/95 border border-[#14B8A6]/80 rounded-xl shadow-2xl p-2.5 flex flex-col gap-1.5"
+          className="fixed left-3 bottom-36 sm:bottom-44 z-30 w-72 sm:w-80 bg-[#1B150F]/95 border border-[#B48A3E]/85 rounded-xl shadow-2xl p-2.5 flex flex-col gap-1.5"
           style={{touchAction: 'pan-y'}}>
-          <div className="flex items-center justify-between text-[10px] uppercase tracking-wider font-black text-[#5EEAD4] border-b border-slate-700 pb-1">
+          <div className="flex items-center justify-between text-[10px] uppercase tracking-wider font-black text-[#E8C87A] border-b border-[#4D3D2D] pb-1">
             <span>
               Online Room {mpRoomCode} · {mpRole === 'host' ? 'Host' : 'Player'}
             </span>
             <button
               type="button"
               onClick={() => setIsMpChatOpen(false)}
-              className="text-slate-400 hover:text-white px-1">
+              className="text-[#A6947A] hover:text-white px-1">
               ✕
             </button>
           </div>
           <div className="max-h-36 overflow-y-auto flex flex-col gap-1 text-xs">
             {mpChat.length === 0 ? (
-              <span className="text-slate-500 italic text-[11px]">No messages yet...</span>
+              <span className="text-[#84735D] italic text-[11px]">No messages yet...</span>
             ) : (
               mpChat.slice(-16).map((c) => (
                 <div key={c.id} className="leading-snug break-words">
@@ -4300,11 +4300,11 @@ export default function App() {
               placeholder="Message room..."
               maxLength={180}
               autoFocus
-              className="flex-1 min-h-[30px] rounded bg-[#162032] border border-slate-600 text-[#F5E6C8] text-xs px-2 focus:outline-none focus:border-[#5EEAD4]"
+              className="flex-1 min-h-[30px] rounded bg-[#241C14] border border-[#634F3A] text-[#F5E6C8] text-xs px-2 focus:outline-none focus:border-[#E6C272]"
             />
             <button
               type="submit"
-              className="min-h-[30px] px-2.5 rounded bg-[#14B8A6] hover:bg-[#2DD4BF] text-slate-950 text-xs font-black">
+              className="min-h-[30px] px-2.5 rounded bg-gradient-to-b from-[#9E2B1E] to-[#741C13] hover:from-[#B53526] hover:to-[#8A2318] border border-[#E6C272] text-[#FFF6DC] text-xs font-black">
               Send
             </button>
           </form>
@@ -4461,7 +4461,7 @@ export default function App() {
         <MenuOverlay tone="neutral" zIndex={60}>
           <div
             style={{touchAction: 'pan-y'}}
-            className="w-full max-w-md max-h-[calc(100dvh-16px)] overflow-y-auto flex flex-col items-center bg-[#0F172A] border-2 border-[#B48A3E] rounded-xl p-5 [@media(max-height:450px)]:p-3 gap-3 [@media(max-height:450px)]:gap-1.5 shadow-2xl text-[#F5E6C8]">
+            className="w-full max-w-md max-h-[calc(100dvh-16px)] overflow-y-auto flex flex-col items-center bg-[#1B150F] border-2 border-[#B48A3E] rounded-xl p-5 [@media(max-height:450px)]:p-3 gap-3 [@media(max-height:450px)]:gap-1.5 shadow-2xl text-[#F5E6C8]">
             <div className="w-full flex items-center justify-between">
               <h2
                 className="text-xl sm:text-2xl font-bold text-[#EAB308]"
@@ -4470,14 +4470,14 @@ export default function App() {
               </h2>
               <button
                 onClick={() => setIsHowToPlayOpen(false)}
-                className="min-w-[44px] min-h-[44px] rounded-lg bg-[#1E293B] border border-slate-600 flex items-center justify-center text-white hover:bg-slate-700">
+                className="min-w-[44px] min-h-[44px] rounded-lg bg-[#2E2318] border border-[#634F3A] flex items-center justify-center text-white hover:bg-[#362B20]">
                 <X size={20} />
               </button>
             </div>
 
-            <div className="w-full flex flex-col gap-2 text-xs text-slate-200 bg-[#162032] border border-slate-700 rounded-lg p-3">
+            <div className="w-full flex flex-col gap-2 text-xs text-[#EAE0CC] bg-[#241C14] border border-[#4D3D2D] rounded-lg p-3">
               <div>
-                <span className="font-bold text-[#5EEAD4]">Objective: </span>
+                <span className="font-bold text-[#E8C87A]">Objective: </span>
                 Lead your chosen House across 4 Eras, train Citadel Unique Units, and break the rival House&apos;s strongholds and armies.
               </div>
               <div>
@@ -4495,7 +4495,7 @@ export default function App() {
             <button
               autoFocus
               onClick={() => setIsHowToPlayOpen(false)}
-              className="w-full min-h-[48px] rounded-lg bg-[#14B8A6] hover:bg-[#2DD4BF] text-slate-950 font-black text-sm sm:text-base transition-colors">
+              className="w-full min-h-[48px] rounded-lg bg-gradient-to-b from-[#9E2B1E] to-[#741C13] hover:from-[#B53526] hover:to-[#8A2318] border border-[#E6C272] text-[#FFF6DC] font-black text-sm sm:text-base transition-colors">
               CLOSE MANUAL
             </button>
           </div>

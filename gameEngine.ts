@@ -1591,10 +1591,10 @@ function makeAnim(action: string): SpriteAnimationState {
 
 function getUnitStrideFreq(type: UnitTypeId): number {
   const def = UNIT_DEFS[type];
-  if (type === 'warTusker' || type === 'royalTusker') return 3.6;
+  if (type === 'warTusker' || type === 'royalTusker') return 4.4;
   if (type === 'clockworkRoadster') return 6.6;
   if (type === 'merchantWagon' || def.category === 'siege') return 4.2;
-  if (def.category === 'cavalry') return 5.8;
+  if (def.category === 'cavalry') return 7.4;
   if (def.domain === 'naval') return 4.5;
   return 7.6;
 }
@@ -9071,7 +9071,7 @@ function updateUnits(world: WorldState, dt: number): void {
           def.category === 'siege' ||
           u.type === 'clockworkRoadster';
         u.dustTimer = isHeavyOrMounted
-          ? 0.16 + Math.random() * 0.12
+          ? 0.11 + Math.random() * 0.08
           : 0.34 + Math.random() * 0.2;
         const tDef = getTerrainAt(world, u.gx, u.gy);
         if (
