@@ -1,5 +1,11 @@
 import {
+  ArrowLeft,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
   Clock,
+  Crown,
+  Globe,
   HelpCircle,
   Home,
   Play,
@@ -7,14 +13,16 @@ import {
   Settings,
   Shield,
   Sparkles,
+  Swords,
   Volume2,
   VolumeX,
   X,
   Zap,
 } from 'lucide-react';
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   ARCH_SET_DEFS,
+  ASSETS_MANIFEST,
   BANNER_COLOR_ORDER,
   computeMatchFormatInfo,
   createSlotsForPreset,
@@ -70,6 +78,117 @@ import {
   MpRole,
 } from './multiplayer';
 import {formatTime, MenuOverlay} from './utils/helper';
+
+// ============================================================================
+// AOE2-STYLE ROYAL HERALDIC EMBLEM & HOUSE SHOWCASE ARTWORK HELPER
+// ============================================================================
+
+function getHouseShowcaseAssets(house: HouseId): {
+  citadel: string;
+  keep: string;
+  hero: string;
+} {
+  switch (house) {
+    case 'aurelia':
+      return {
+        citadel: ASSETS_MANIFEST.building_citadel_mediterranean,
+        keep: ASSETS_MANIFEST.building_keep_mediterranean,
+        hero: ASSETS_MANIFEST.unique_imperial_cuirassier,
+      };
+    case 'windsteppe':
+      return {
+        citadel: ASSETS_MANIFEST.building_citadel_east_asian,
+        keep: ASSETS_MANIFEST.building_keep_east_asian,
+        hero: ASSETS_MANIFEST.unique_steppe_horsebow,
+      };
+    case 'surajgarh':
+      return {
+        citadel: ASSETS_MANIFEST.building_citadel_south_asian,
+        keep: ASSETS_MANIFEST.building_keep_south_asian,
+        hero: ASSETS_MANIFEST.unit_war_tusker,
+      };
+    case 'soltlan':
+      return {
+        citadel: ASSETS_MANIFEST.building_citadel_mesoamerican,
+        keep: ASSETS_MANIFEST.building_keep_mesoamerican,
+        hero: ASSETS_MANIFEST.unit_obsidian_warden,
+      };
+    case 'fjordmark':
+      return {
+        citadel: ASSETS_MANIFEST.building_citadel,
+        keep: ASSETS_MANIFEST.building_timber_wharf,
+        hero: ASSETS_MANIFEST.ship_war_caravel,
+      };
+    case 'ironcrest':
+      return {
+        citadel: ASSETS_MANIFEST.building_citadel,
+        keep: ASSETS_MANIFEST.building_keep_hall,
+        hero: ASSETS_MANIFEST.cavalry_heavy_lancer,
+      };
+    default:
+      return {
+        citadel: ASSETS_MANIFEST.building_citadel,
+        keep: ASSETS_MANIFEST.building_keep_hall,
+        hero: ASSETS_MANIFEST.unit_royal_guard,
+      };
+  }
+}
+
+const AoeRoyalEmblem: React.FC<{size?: number}> = ({size = 46}) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 64 64"
+    fill="none"
+    aria-hidden="true"
+    className="shrink-0 drop-shadow-[0_3px_8px_rgba(0,0,0,0.75)]">
+    {/* Crossed Medieval Longswords */}
+    <path
+      d="M11 53L48 16M48 16L54 10M43 13L51 21M16 56L8 48"
+      stroke="#CBD5E1"
+      strokeWidth="3.2"
+      strokeLinecap="round"
+    />
+    <path
+      d="M53 53L16 16M16 16L10 10M21 13L13 21M48 56L56 48"
+      stroke="#E2E8F0"
+      strokeWidth="3.2"
+      strokeLinecap="round"
+    />
+    {/* Heraldic Bronze & Crimson Shield */}
+    <path
+      d="M32 10L50 17V33C50 44 41.5 52 32 56C22.5 52 14 44 14 33V17L32 10Z"
+      fill="url(#aoeShieldGrad)"
+      stroke="#FDE047"
+      strokeWidth="2.4"
+    />
+    <path
+      d="M32 14L46 19.5V32.5C46 41.2 39.4 47.8 32 51.2C24.6 47.8 18 41.2 18 32.5V19.5L32 14Z"
+      stroke="#9A6B20"
+      strokeWidth="1.2"
+      fill="none"
+    />
+    {/* Golden Sovereign Crown */}
+    <path
+      d="M21 38L23.5 25L32 31L40.5 25L43 38H21Z"
+      fill="#FACC15"
+      stroke="#FEF08A"
+      strokeWidth="1.4"
+      strokeLinejoin="round"
+    />
+    <circle cx="23.5" cy="23.2" r="2" fill="#FEF08A" />
+    <circle cx="32" cy="21.5" r="2.4" fill="#FEF08A" />
+    <circle cx="40.5" cy="23.2" r="2" fill="#FEF08A" />
+    <rect x="21" y="38" width="22" height="3.2" rx="1" fill="#CA8A04" />
+    <defs>
+      <linearGradient id="aoeShieldGrad" x1="32" y1="10" x2="32" y2="56" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stopColor="#7F1D1D" />
+        <stop offset="0.55" stopColor="#450A0A" />
+        <stop offset="1" stopColor="#1C1917" />
+      </linearGradient>
+    </defs>
+  </svg>
+);
 
 // ============================================================================
 // PRE-GAME MULTI-FACTION SKIRMISH LOBBY (2-6 SLOTS, REAL TEAMS & DYNAMIC CTA)
@@ -136,11 +255,29 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
 }) => {
   const [copiedNotice, setCopiedNotice] = useState(false);
   const [chatDraft, setChatDraft] = useState('');
+  const [menuView, setMenuView] = useState<'home' | 'skirmish' | 'multiplayer' | 'houses'>(() =>
+    mpRole !== 'offline' || mpJoinCode.trim().length >= 4 ? 'multiplayer' : 'home',
+  );
+  useEffect(() => {
+    if (mpRole !== 'offline') {
+      setMenuView('multiplayer');
+    }
+  }, [mpRole]);
   const isMpClient = mpRole === 'client';
   const isMpHost = mpRole === 'host';
   const slots = settings.slots;
   const formatInfo = computeMatchFormatInfo(slots, settings.gameMode);
   const playerHouse: HouseId = slots[mpLocalSlotIndex]?.house ?? slots[0]?.house ?? 'veridia';
+  const playerHouseDef = HOUSE_DEFS[playerHouse];
+  const playerArchDef = ARCH_SET_DEFS[playerHouseDef.archSet];
+  const showcaseArt = getHouseShowcaseAssets(playerHouse);
+
+  const cycleHomeHouse = (delta: number) => {
+    const idx = HOUSE_ORDER.indexOf(playerHouse);
+    const nextHouse = HOUSE_ORDER[(idx + delta + HOUSE_ORDER.length) % HOUSE_ORDER.length];
+    const targetSlotIdx = isMpClient ? mpLocalSlotIndex : 0;
+    handleSlotHouseChange(targetSlotIdx, nextHouse);
+  };
 
   const startEraNum: EraIndex =
     settings.startingEra === 'max_sovereign' ? 3 : settings.startingEra;
@@ -295,6 +432,465 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
     return slots.length === 6 && slots.every((s) => s.team === 'FFA');
   };
 
+  // ============================================================================
+  // VIEW 1: CLASSIC AGE OF EMPIRES II MAIN HALL (HOME SCREEN)
+  // ============================================================================
+  if (menuView === 'home') {
+    const mapInfo = MAP_DEFS[settings.mapType];
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Sovereign Vale Main Menu"
+        data-overlay-container=""
+        data-playground-modal="true"
+        style={{touchAction: 'pan-y'}}
+        className="absolute inset-0 z-40 overflow-y-auto bg-gradient-to-b from-black/45 via-black/25 to-black/75">
+        <div className="min-h-full w-full flex flex-col justify-between p-3 sm:p-5 lg:p-7 max-w-6xl mx-auto gap-4">
+          {/* TOP BAR: Royal AoE2 Crest Plaque + Quick Utility Controls */}
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="p-1.5 rounded-xl bg-gradient-to-b from-[#2A1D13] to-[#140E0A] border-2 border-[#C89B49] shadow-[0_0_24px_rgba(200,155,73,0.28)]">
+                <AoeRoyalEmblem size={46} />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h1
+                    className="text-2xl sm:text-4xl lg:text-[42px] leading-none font-black tracking-[0.12em] bg-gradient-to-b from-[#FFF7D6] via-[#EAB308] to-[#A16207] bg-clip-text text-transparent drop-shadow-[0_3px_6px_rgba(0,0,0,0.9)]"
+                    style={{fontFamily: THEME.fontDisplay}}>
+                    SOVEREIGN VALE
+                  </h1>
+                </div>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="h-[1px] w-6 sm:w-10 bg-gradient-to-r from-transparent to-[#C89B49]" />
+                  <p
+                    className="text-[10px] sm:text-xs font-bold tracking-[0.26em] uppercase text-[#E7CFA1]"
+                    style={{fontFamily: THEME.fontDisplay}}>
+                    The Age of Sovereigns
+                  </p>
+                  <span className="h-[1px] w-6 sm:w-10 bg-gradient-to-l from-transparent to-[#C89B49]" />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={onOpenHowToPlay}
+                className="min-h-[40px] px-3 py-1.5 rounded-lg bg-[#1C1510]/90 hover:bg-[#2C2118] border border-[#C89B49]/75 text-[#F6E7C8] text-xs font-bold flex items-center gap-1.5 shadow-lg transition-colors">
+                <HelpCircle size={15} className="text-[#EAB308]" />
+                <span className="hidden sm:inline">Manual</span>
+              </button>
+              <button
+                type="button"
+                onClick={onToggleFullscreen}
+                aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+                title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+                className={`min-w-[40px] min-h-[40px] px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 shadow-lg transition-colors active:scale-95 ${
+                  isFullscreen
+                    ? 'bg-[#C89B49] border-[#FEF08A] text-slate-950'
+                    : 'bg-[#1C1510]/90 hover:bg-[#2C2118] border-[#C89B49]/75 text-[#FDE68A]'
+                }`}>
+                <FullscreenIcon active={isFullscreen} size={15} />
+                <span className="hidden sm:inline">
+                  {isFullscreen ? 'Exit' : 'Fullscreen'}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* CENTER STAGE: Classic AoE2 Left Heraldic Banner Stack + Right Illustrated Citadel Courtyard */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-center my-auto">
+            {/* LEFT COLUMN: Carved Mahogany & Hammered-Brass AoE2 Menu Plaques */}
+            <div className="lg:col-span-5 flex flex-col gap-2.5">
+              {/* 1. SINGLE PLAYER (SKIRMISH STAGING ROOM) */}
+              <button
+                type="button"
+                onClick={() => setMenuView('skirmish')}
+                className="group relative w-full text-left px-4 py-3.5 rounded-lg bg-gradient-to-r from-[#2A1D12]/95 via-[#1F160F]/95 to-[#16110D]/90 hover:from-[#3A2818] hover:via-[#2B1E13] hover:to-[#1E160F] border-2 border-[#C89B49] hover:border-[#FEF08A] shadow-[0_6px_20px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(254,240,138,0.28)] transition-all active:scale-[0.99] flex items-center gap-3.5">
+                <span className="w-11 h-11 rounded-lg bg-gradient-to-b from-[#7F1D1D] to-[#450A0A] border border-[#FDE047]/80 flex items-center justify-center shrink-0 shadow-inner group-hover:scale-105 transition-transform">
+                  <Swords size={22} className="text-[#FEF08A]" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div
+                    className="text-base sm:text-lg font-black tracking-wider text-[#FFF7D6] group-hover:text-[#FDE047] transition-colors"
+                    style={{fontFamily: THEME.fontDisplay}}>
+                    SINGLE PLAYER
+                  </div>
+                  <div className="text-[11px] text-[#D4C3A1] truncate">
+                    Skirmish Lobby · 2–6 Factions, 6 Maps &amp; 4 Modes
+                  </div>
+                </div>
+                <ChevronRight
+                  size={18}
+                  className="text-[#C89B49] group-hover:text-[#FEF08A] group-hover:translate-x-0.5 transition-all shrink-0"
+                />
+              </button>
+
+              {/* 2. MULTIPLAYER (WEBRTC P2P ONLINE ROOMS) */}
+              <button
+                type="button"
+                onClick={() => setMenuView('multiplayer')}
+                className="group relative w-full text-left px-4 py-3.5 rounded-lg bg-gradient-to-r from-[#13262A]/95 via-[#111E24]/95 to-[#12161E]/90 hover:from-[#18353B] hover:via-[#162930] hover:to-[#18202A] border-2 border-[#2DD4BF]/80 hover:border-[#99F6E4] shadow-[0_6px_20px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(94,234,212,0.25)] transition-all active:scale-[0.99] flex items-center gap-3.5">
+                <span className="w-11 h-11 rounded-lg bg-gradient-to-b from-[#0F766E] to-[#115E59] border border-[#5EEAD4]/85 flex items-center justify-center shrink-0 shadow-inner group-hover:scale-105 transition-transform">
+                  <Globe size={22} className="text-[#CCFBF1]" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="text-base sm:text-lg font-black tracking-wider text-[#E6FFFA] group-hover:text-[#5EEAD4] transition-colors"
+                      style={{fontFamily: THEME.fontDisplay}}>
+                      MULTIPLAYER
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-[#14B8A6]/25 border border-[#5EEAD4]/60 text-[#5EEAD4]">
+                      Online P2P
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-300 truncate">
+                    Host or Join Friends via Room Code &amp; Invite Link
+                  </div>
+                </div>
+                <ChevronRight
+                  size={18}
+                  className="text-[#5EEAD4] group-hover:translate-x-0.5 transition-all shrink-0"
+                />
+              </button>
+
+              {/* 3. QUICK SKIRMISH (INSTANT LAUNCH) */}
+              <button
+                type="button"
+                onClick={onStartMatch}
+                disabled={!formatInfo.isValid}
+                data-testid="start-button"
+                className="group relative w-full text-left px-4 py-3 rounded-lg bg-gradient-to-r from-[#241B11]/95 via-[#1C160F]/95 to-[#14120F]/90 hover:from-[#332517] hover:via-[#261D13] hover:to-[#1C1812] border border-[#C89B49]/85 hover:border-[#FDE047] shadow-[0_4px_16px_rgba(0,0,0,0.55)] transition-all active:scale-[0.99] flex items-center gap-3.5">
+                <span className="w-10 h-10 rounded-lg bg-gradient-to-b from-[#CA8A04] to-[#854D0E] border border-[#FEF08A]/80 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <Play size={20} className="text-slate-950 fill-slate-950 ml-0.5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div
+                    className="text-sm sm:text-base font-black tracking-wider text-[#FEF08A] group-hover:text-white transition-colors"
+                    style={{fontFamily: THEME.fontDisplay}}>
+                    QUICK BATTLE
+                  </div>
+                  <div className="text-[11px] text-[#C8B99B] truncate">
+                    {formatInfo.playButtonLabel} · {mapInfo.name} ({settings.mapWidth}×{settings.mapHeight})
+                  </div>
+                </div>
+                <ChevronRight
+                  size={17}
+                  className="text-[#C89B49] group-hover:text-[#FEF08A] group-hover:translate-x-0.5 transition-all shrink-0"
+                />
+              </button>
+
+              {/* 4. RESUME SAVED MATCH (WHEN PRESENT) */}
+              {savedMatch && (
+                <button
+                  type="button"
+                  onClick={onResumeSavedMatch}
+                  className="group w-full text-left px-4 py-2.5 rounded-lg bg-gradient-to-r from-[#3A2810]/95 to-[#24190C]/95 hover:from-[#4C3515] hover:to-[#2F2110] border border-[#EAB308] shadow-md transition-all flex items-center gap-3">
+                  <span className="w-9 h-9 rounded-lg bg-[#EAB308]/20 border border-[#FDE047]/80 flex items-center justify-center shrink-0">
+                    <RotateCw size={17} className="text-[#FDE047]" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div
+                      className="text-sm font-black tracking-wider text-[#FEF08A]"
+                      style={{fontFamily: THEME.fontDisplay}}>
+                      RESUME SAVED REALM
+                    </div>
+                    <div className="text-[10px] text-[#E5D3B3] truncate">
+                      {savedMatch.formatLabel} · {MAP_DEFS[savedMatch.mapType].shortName} ({savedMatch.mapWidth}×{savedMatch.mapHeight}) · {formatTime(savedMatch.elapsedTime)}
+                    </div>
+                  </div>
+                </button>
+              )}
+
+              {/* 5. SECONDARY ROW: GREAT HOUSES ALMANAC & FIELD MANUAL */}
+              <div className="grid grid-cols-2 gap-2.5 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => setMenuView('houses')}
+                  className="group px-3.5 py-2.5 rounded-lg bg-[#1A1511]/90 hover:bg-[#292018] border border-[#B48A3E]/70 hover:border-[#FDE047] text-left transition-all flex items-center gap-2.5 shadow-md">
+                  <Crown size={18} className="text-[#EAB308] shrink-0" />
+                  <div className="min-w-0">
+                    <div
+                      className="text-xs font-black tracking-wider text-[#F6E7C8] group-hover:text-[#FDE047]"
+                      style={{fontFamily: THEME.fontDisplay}}>
+                      GREAT HOUSES
+                    </div>
+                    <div className="text-[10px] text-slate-400 truncate">
+                      7 Civilizations
+                    </div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenHowToPlay}
+                  className="group px-3.5 py-2.5 rounded-lg bg-[#1A1511]/90 hover:bg-[#292018] border border-[#B48A3E]/70 hover:border-[#FDE047] text-left transition-all flex items-center gap-2.5 shadow-md">
+                  <BookOpen size={18} className="text-[#5EEAD4] shrink-0" />
+                  <div className="min-w-0">
+                    <div
+                      className="text-xs font-black tracking-wider text-[#F6E7C8] group-hover:text-[#5EEAD4]"
+                      style={{fontFamily: THEME.fontDisplay}}>
+                      FIELD MANUAL
+                    </div>
+                    <div className="text-[10px] text-slate-400 truncate">
+                      Hotkeys &amp; Rules
+                    </div>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            {/* RIGHT COLUMN: AoE2 Illustrated Castle Courtyard & Live Regional Civilization Showcase */}
+            <div className="lg:col-span-7 flex flex-col">
+              <div className="relative rounded-xl overflow-hidden border-2 border-[#C89B49] bg-gradient-to-b from-[#1D1610]/95 via-[#15120E]/95 to-[#0F1117]/95 shadow-[0_14px_40px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(254,240,138,0.28)]">
+                {/* Decorative Corner Brass Rivets */}
+                <span className="absolute top-2 left-2 w-2 h-2 rounded-full bg-[#EAB308]/80 border border-black/60 z-20" />
+                <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#EAB308]/80 border border-black/60 z-20" />
+
+                {/* Painted Citadel & Keep Courtyard Diorama */}
+                <div className="relative h-52 sm:h-64 overflow-hidden bg-gradient-to-b from-[#1A2230] via-[#3A2616] to-[#1D160F] flex items-end justify-center px-4 pb-3">
+                  {/* Golden sunset glow behind citadel */}
+                  <div
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      background:
+                        'radial-gradient(ellipse at 50% 72%, rgba(234,179,8,0.34) 0%, rgba(180,83,9,0.16) 42%, rgba(15,23,42,0.75) 100%)',
+                    }}
+                  />
+                  {/* Subtle highland ground plane */}
+                  <div className="absolute bottom-0 inset-x-0 h-14 bg-gradient-to-t from-[#120E0A] via-[#1E2417]/80 to-transparent pointer-events-none" />
+
+                  {/* Background Keep Hall (left flank) */}
+                  <img
+                    src={showcaseArt.keep}
+                    alt=""
+                    draggable={false}
+                    className="relative z-10 h-28 sm:h-36 object-contain -mr-8 sm:-mr-10 mb-2 opacity-90 drop-shadow-[0_10px_14px_rgba(0,0,0,0.8)] select-none pointer-events-none"
+                  />
+                  {/* Centerpiece Regional Citadel */}
+                  <img
+                    src={showcaseArt.citadel}
+                    alt={`${playerHouseDef.name} Citadel`}
+                    draggable={false}
+                    className="relative z-10 h-44 sm:h-56 object-contain drop-shadow-[0_14px_22px_rgba(0,0,0,0.9)] select-none pointer-events-none"
+                  />
+                  {/* Heroic Unique Unit (right foreground) */}
+                  <img
+                    src={showcaseArt.hero}
+                    alt=""
+                    draggable={false}
+                    className="relative z-10 h-28 sm:h-36 object-contain -ml-7 sm:-ml-9 mb-1 drop-shadow-[0_10px_16px_rgba(0,0,0,0.88)] select-none pointer-events-none"
+                  />
+
+                  {/* Top-left Architecture Style Seal */}
+                  <div
+                    style={{
+                      backgroundColor: playerArchDef.badgeBg,
+                      borderColor: playerArchDef.badgeBorder,
+                      color: playerArchDef.badgeText,
+                    }}
+                    className="absolute top-3 left-5 z-20 px-2.5 py-0.5 rounded-full border text-[10px] font-black uppercase tracking-wider backdrop-blur-sm shadow">
+                    {playerArchDef.name} Architecture
+                  </div>
+
+                  {/* Top-right House Switcher Arrows */}
+                  <div className="absolute top-2.5 right-5 z-20 flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => cycleHomeHouse(-1)}
+                      aria-label="Previous House"
+                      className="w-8 h-8 rounded-lg bg-black/65 hover:bg-[#2A1D12] border border-[#C89B49]/80 text-[#FEF08A] flex items-center justify-center transition-colors">
+                      <ChevronLeft size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => cycleHomeHouse(1)}
+                      aria-label="Next House"
+                      className="w-8 h-8 rounded-lg bg-black/65 hover:bg-[#2A1D12] border border-[#C89B49]/80 text-[#FEF08A] flex items-center justify-center transition-colors">
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Parchment-Trimmed House Chronicle Footer */}
+                <div className="p-3.5 sm:p-4 border-t-2 border-[#C89B49]/70 bg-gradient-to-b from-[#1B1510] to-[#12100E] flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <HouseCrest house={playerHouse} size={32} />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h2
+                            className="text-base sm:text-lg font-black tracking-wide text-[#FFF7D6]"
+                            style={{fontFamily: THEME.fontDisplay}}>
+                            {playerHouseDef.name}
+                          </h2>
+                          <span className="text-[11px] font-bold text-[#EAB308]">
+                            · {playerHouseDef.archetype}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#5EEAD4] font-semibold">
+                          {playerHouseDef.uniqueUnitSummary}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-[#E5D7BC]">
+                    <div className="px-2.5 py-1.5 rounded bg-black/35 border border-[#C89B49]/30">
+                      <span className="text-[#EAB308] font-bold">✦ </span>
+                      {playerHouseDef.bonuses[0]}
+                    </div>
+                    <div className="px-2.5 py-1.5 rounded bg-black/35 border border-[#C89B49]/30">
+                      <span className="text-[#EAB308] font-bold">✦ </span>
+                      {playerHouseDef.bonuses[1]}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* BOTTOM CHRONICLE BAR (AoE2 Style) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-lg bg-[#14100D]/90 border border-[#B48A3E]/55 text-[11px] text-[#D4C3A1]">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-black text-[#EAB308] uppercase tracking-wider text-[10px]">
+                Active Setup:
+              </span>
+              <span>
+                <strong className="text-[#FFF7D6]">{formatInfo.formatLabel}</strong> ·{' '}
+                {GAME_MODE_DEFS[settings.gameMode].name} · {mapInfo.name} ({settings.mapWidth}×{settings.mapHeight})
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMenuView('skirmish')}
+              className="text-[11px] font-black text-[#5EEAD4] hover:text-[#99F6E4] uppercase tracking-wider">
+              Customize Match →
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================================================
+  // VIEW 2: GREAT HOUSES ALMANAC (7 CIVILIZATIONS & REGIONAL ARCHITECTURE)
+  // ============================================================================
+  if (menuView === 'houses') {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Sovereign Vale Great Houses Almanac"
+        data-overlay-container=""
+        data-playground-modal="true"
+        style={{touchAction: 'pan-y'}}
+        className="absolute inset-0 z-40 overflow-y-auto bg-black/75">
+        <div className="min-h-full flex flex-col items-center p-3 sm:p-5">
+          <div
+            style={{touchAction: 'pan-y'}}
+            className="m-auto w-full max-w-5xl max-h-[calc(100dvh-20px)] overflow-y-auto flex flex-col bg-gradient-to-b from-[#1B1510] to-[#11131A] border-2 border-[#C89B49] rounded-xl p-3.5 sm:p-5 gap-3 shadow-2xl">
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#C89B49]/50">
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setMenuView('home')}
+                  className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#241B12] hover:bg-[#332619] border border-[#C89B49]/75 text-[#FEF08A] text-xs font-bold flex items-center gap-1.5">
+                  <ArrowLeft size={14} />
+                  Main Hall
+                </button>
+                <div>
+                  <h2
+                    className="text-lg sm:text-xl font-black tracking-wider text-[#FFF7D6]"
+                    style={{fontFamily: THEME.fontDisplay}}>
+                    GREAT HOUSES OF THE VALE
+                  </h2>
+                  <p className="text-[11px] text-[#C8B99B]">
+                    7 Playable Civilizations across 5 Painted Regional Architectural Styles
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {HOUSE_ORDER.map((hid) => {
+                const hd = HOUSE_DEFS[hid];
+                const ad = ARCH_SET_DEFS[hd.archSet];
+                const art = getHouseShowcaseAssets(hid);
+                const selected = hid === playerHouse;
+                return (
+                  <div
+                    key={hid}
+                    className={`rounded-xl border-2 p-3 flex flex-col gap-2 transition-colors ${
+                      selected
+                        ? 'bg-[#221A11] border-[#FDE047] shadow-[0_0_18px_rgba(234,179,8,0.2)]'
+                        : 'bg-[#14161D]/90 border-[#B48A3E]/45 hover:border-[#C89B49]'
+                    }`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <HouseCrest house={hid} size={28} />
+                        <div className="min-w-0">
+                          <div
+                            className="text-sm font-black text-[#FFF7D6] truncate"
+                            style={{fontFamily: THEME.fontDisplay}}>
+                            {hd.name}
+                          </div>
+                          <div className="text-[10px] font-bold text-[#EAB308]">
+                            {hd.archetype}
+                          </div>
+                        </div>
+                      </div>
+                      <span
+                        style={{
+                          backgroundColor: ad.badgeBg,
+                          borderColor: ad.badgeBorder,
+                          color: ad.badgeText,
+                        }}
+                        className="px-2 py-0.5 rounded border text-[9px] font-bold shrink-0">
+                        {ad.shortName}
+                      </span>
+                    </div>
+
+                    <div className="h-24 rounded-lg bg-gradient-to-b from-[#1B2230] via-[#2C1E13] to-[#14100C] border border-[#B48A3E]/30 flex items-end justify-center gap-1 px-2 pb-1 overflow-hidden">
+                      <img src={art.keep} alt="" className="h-16 object-contain opacity-90" />
+                      <img src={art.citadel} alt="" className="h-22 max-h-[88px] object-contain" />
+                      <img src={art.hero} alt="" className="h-16 object-contain" />
+                    </div>
+
+                    <div className="text-[11px] text-[#5EEAD4] font-semibold">
+                      {hd.uniqueUnitSummary}
+                    </div>
+                    <ul className="text-[11px] text-[#E5D7BC] space-y-0.5">
+                      <li>• {hd.bonuses[0]}</li>
+                      <li>• {hd.bonuses[1]}</li>
+                    </ul>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleSlotHouseChange(isMpClient ? mpLocalSlotIndex : 0, hid);
+                        setMenuView('home');
+                      }}
+                      className={`mt-auto min-h-[34px] px-3 py-1 rounded-lg text-xs font-black transition-colors ${
+                        selected
+                          ? 'bg-[#EAB308] text-slate-950'
+                          : 'bg-[#241B12] hover:bg-[#36281A] border border-[#C89B49]/75 text-[#FEF08A]'
+                      }`}>
+                      {selected ? 'Selected as Your House' : `Pledge to ${hd.shortName}`}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================================================
+  // VIEW 3: AOE2 SKIRMISH & MULTIPLAYER STAGING ROOM
+  // ============================================================================
   return (
     <div
       role="dialog"
@@ -303,22 +899,34 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
       data-overlay-container=""
       data-playground-modal="true"
       style={{touchAction: 'pan-y'}}
-      className="absolute inset-0 z-40 bg-black/75 overflow-y-auto">
+      className="absolute inset-0 z-40 bg-black/70 overflow-y-auto">
       <div className="min-h-full flex flex-col items-center p-2 sm:p-4">
         <div
           style={{touchAction: 'pan-y'}}
-          className="m-auto w-full max-w-5xl max-h-[calc(100dvh-16px)] overflow-y-auto flex flex-col bg-[#111827] border-2 border-[#B48A3E] rounded-xl p-3 sm:p-4 [@media(max-height:450px)]:p-2.5 gap-2.5 [@media(max-height:450px)]:gap-1.5 shadow-2xl">
+          className="m-auto w-full max-w-5xl max-h-[calc(100dvh-16px)] overflow-y-auto flex flex-col bg-gradient-to-b from-[#1A1511] via-[#13161E] to-[#10141D] border-2 border-[#C89B49] rounded-xl p-3 sm:p-4 [@media(max-height:450px)]:p-2.5 gap-2.5 [@media(max-height:450px)]:gap-1.5 shadow-[0_14px_45px_rgba(0,0,0,0.82)]">
           {/* Header + Primary Dynamic Action Bar (always visible above scroll fold on 800x360!) */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#B48A3E]/50">
-            <div className="min-w-0">
-              <h1
-                className="text-xl sm:text-2xl [@media(max-height:450px)]:text-lg leading-tight font-black tracking-wider text-[#F5E6C8]"
-                style={{fontFamily: THEME.fontDisplay}}>
-                SOVEREIGN VALE
-              </h1>
-              <p className="text-[10px] sm:text-xs text-slate-300 line-clamp-1 [@media(max-height:450px)]:hidden">
-                Configure 2–6 Highland factions, team alliances, battlefield maps &amp; victory rules.
-              </p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#C89B49]/55">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMenuView('home')}
+                title="Back to Main Hall"
+                className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#241B12] hover:bg-[#35271A] border border-[#C89B49]/75 text-[#FEF08A] text-xs font-bold flex items-center gap-1 shrink-0 transition-colors">
+                <ArrowLeft size={14} />
+                <span className="hidden sm:inline">Main Hall</span>
+              </button>
+              <div className="min-w-0">
+                <h1
+                  className="text-lg sm:text-2xl [@media(max-height:450px)]:text-base leading-tight font-black tracking-wider bg-gradient-to-b from-[#FFF7D6] to-[#EAB308] bg-clip-text text-transparent"
+                  style={{fontFamily: THEME.fontDisplay}}>
+                  {menuView === 'multiplayer' ? 'MULTIPLAYER STAGING ROOM' : 'SKIRMISH STAGING ROOM'}
+                </h1>
+                <p className="text-[10px] sm:text-xs text-[#C8B99B] line-clamp-1 [@media(max-height:450px)]:hidden">
+                  {menuView === 'multiplayer'
+                    ? 'Host or join a live WebRTC room, assign human & AI factions, and launch together.'
+                    : 'Configure 2–6 Highland factions, team alliances, battlefield maps & victory rules.'}
+                </p>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 shrink-0">

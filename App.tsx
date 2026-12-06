@@ -2849,21 +2849,70 @@ export default function App() {
       !w ||
       !spritePackRef.current
     ) {
-      // Lightweight atmospheric highland backdrop on Title Screen (zero heavy terrain cache work)
+      // Atmospheric AoE2-inspired twilight medieval castle horizon & rising hearth embers (zero allocations)
       const maxDim = Math.max(viewW, viewH);
-      const grad = ctx.createRadialGradient(
-        viewW * 0.5,
-        viewH * 0.45,
-        Math.max(1, maxDim * 0.04),
-        viewW * 0.5,
-        viewH * 0.5,
-        Math.max(2, maxDim * 0.65),
-      );
-      grad.addColorStop(0, '#1E2D24');
-      grad.addColorStop(0.55, '#131C26');
-      grad.addColorStop(1, '#0B1018');
-      ctx.fillStyle = grad;
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, viewH);
+      skyGrad.addColorStop(0, '#0B0F17');
+      skyGrad.addColorStop(0.45, '#191614');
+      skyGrad.addColorStop(0.78, '#2C1D11');
+      skyGrad.addColorStop(1, '#120D09');
+      ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, viewW, viewH);
+
+      // Warm torchlight radial aura behind the citadel showcase
+      const glowX = viewW * 0.68;
+      const glowY = viewH * 0.56;
+      const aura = ctx.createRadialGradient(glowX, glowY, 12, glowX, glowY, maxDim * 0.55);
+      aura.addColorStop(0, 'rgba(234, 179, 8, 0.20)');
+      aura.addColorStop(0.45, 'rgba(180, 83, 9, 0.10)');
+      aura.addColorStop(1, 'rgba(12, 10, 9, 0)');
+      ctx.fillStyle = aura;
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      // Distant highland mountain range silhouette
+      const horizonY = viewH * 0.72;
+      ctx.fillStyle = '#141110';
+      ctx.beginPath();
+      ctx.moveTo(0, viewH);
+      ctx.lineTo(0, horizonY - 22);
+      ctx.lineTo(viewW * 0.14, horizonY - 58);
+      ctx.lineTo(viewW * 0.28, horizonY - 28);
+      ctx.lineTo(viewW * 0.44, horizonY - 72);
+      ctx.lineTo(viewW * 0.58, horizonY - 36);
+      ctx.lineTo(viewW * 0.74, horizonY - 66);
+      ctx.lineTo(viewW * 0.88, horizonY - 40);
+      ctx.lineTo(viewW, horizonY - 54);
+      ctx.lineTo(viewW, viewH);
+      ctx.closePath();
+      ctx.fill();
+
+      // Foreground silhouetted battlements & towers along bottom edge
+      const wallY = viewH * 0.85;
+      ctx.fillStyle = '#0D0B0A';
+      ctx.fillRect(0, wallY, viewW, viewH - wallY);
+      const merlonW = 26;
+      const merlonGap = 18;
+      for (let mx = 0; mx < viewW + merlonW; mx += merlonW + merlonGap) {
+        ctx.fillRect(mx, wallY - 12, merlonW, 13);
+      }
+
+      // Gently drifting warm golden hearth embers
+      const sec = nowMs * 0.001;
+      for (let i = 0; i < 28; i++) {
+        const seedX = ((i * 197.3) % 100) * 0.01;
+        const speed = 0.032 + (i % 5) * 0.012;
+        const life = (sec * speed + i * 0.17) % 1;
+        const ex = (seedX * viewW + Math.sin(sec * 1.1 + i * 2.1) * 28 + viewW) % viewW;
+        const ey = viewH * (1.02 - life * 0.96);
+        const alpha = Math.sin(life * Math.PI) * (0.35 + (i % 3) * 0.18);
+        const rad = 1.2 + (i % 3) * 0.85;
+        ctx.fillStyle = i % 2 === 0
+          ? `rgba(253, 224, 71, ${alpha.toFixed(2)})`
+          : `rgba(251, 146, 60, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(ex, ey, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
       return;
     }
     renderWorld(
@@ -3337,7 +3386,8 @@ export default function App() {
         volume={musicVolume}
       />
 
-      {/* TOP RESOURCE BAR (<header>) — Portrait 2-Row Compact Layout vs Landscape Single-Row Bar (zero overflow at 360px) */}
+      {/* TOP RESOURCE BAR (<header>) — Hidden on AoE2 Main Menu Start Screen so Home Screen is full-bleed */}
+      {gameState.status !== 'START' && (
       <header
         className={`w-full max-w-full overflow-x-hidden bg-gradient-to-b from-[#172030] to-[#0E1522] border-b-2 border-[#C89B49]/85 z-20 shrink-0 shadow-[inset_0_-1px_0_rgba(253,230,138,0.18)] ${
           isPortrait
@@ -3860,6 +3910,7 @@ export default function App() {
           </>
         )}
       </header>
+      )}
 
       {/* Subtle 3-Second Dismissible iOS / Iframe Fullscreen Fallback Toast */}
       {iosTipVisible && (
