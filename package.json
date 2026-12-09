@@ -1,8 +1,8 @@
 {
-  "name": "sovereign-vale",
+  "name": "yugam",
   "version": "1.0.0",
   "private": true,
-  "description": "Sovereign Vale — Standalone Single-HTML & Multiplayer 2.5D Medieval RTS",
+  "description": "Yugam — Standalone Single-HTML & Multiplayer 2.5D Medieval RTS",
   "scripts": {
     "assets": "python scripts/pack_assets.py",
     "css": "npx tailwindcss -i styles.css -o .build_tmp/tailwind.css --minify",

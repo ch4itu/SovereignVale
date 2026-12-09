@@ -1,5 +1,5 @@
 """
-Sovereign Vale — Zero-Visual-Loss Asset Compressor & Data-URI Packer
+Yugam — Zero-Visual-Loss Asset Compressor & Data-URI Packer
 Reads ASSETS_MANIFEST and BGM_URL from constants.ts, resizes every used sprite
 to the exact runtime resolution rasterArtPipeline.ts already downscales to,
 compresses as WebP, and emits generated_assets.ts for single-HTML packing.

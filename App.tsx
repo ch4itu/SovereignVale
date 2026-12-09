@@ -582,7 +582,7 @@ export default function App() {
   // Non-blocking Google Fonts injection (Cinzel + Inter) after first mount
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    const id = 'sovereign-vale-google-fonts';
+    const id = 'yugam-google-fonts';
     if (document.getElementById(id)) return;
     const link = document.createElement('link');
     link.id = id;
@@ -3491,7 +3491,7 @@ export default function App() {
           <div
             className="text-2xl font-bold tracking-widest text-[#EAB308]"
             style={{fontFamily: THEME.fontDisplay}}>
-            SOVEREIGN VALE
+            YUGAM
           </div>
           <div className="text-xs text-[#A6947A]">
             Preparing Highland Steppe &amp; Stronghold Forces...

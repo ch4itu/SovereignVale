@@ -20,7 +20,7 @@ await esbuild.build({
 const mod = await import(`${pathToFileURL(BUNDLE_PATH).href}?t=${Date.now()}`);
 const {LobbyBrowser, LobbyDirectoryHost, parseRoomListing} = mod;
 
-const PREFIX = 'sovereignvale/test/rooms';
+const PREFIX = 'yugam/test/rooms';
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 let rand = '';
 for (let i = 0; i < 5; i++) {

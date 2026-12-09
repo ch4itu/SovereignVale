@@ -54,7 +54,7 @@ const html = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
-<title>Sovereign Vale — Medieval RTS</title>
+<title>Yugam — Medieval RTS</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%230E131B'/><path d='M12 46L18 22L32 32L46 22L52 46Z' fill='%23EAB308' stroke='%23FEF08A' stroke-width='3' stroke-linejoin='round'/><circle cx='18' cy='18' r='4' fill='%23FDE047'/><circle cx='32' cy='14' r='4.5' fill='%23FDE047'/><circle cx='46' cy='18' r='4' fill='%23FDE047'/></svg>" />
 <style>${css}</style>
 </head>
