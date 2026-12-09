@@ -1,6 +1,6 @@
-# Sovereign Vale — Medieval 2.5D RTS (Standalone + Online Multiplayer)
+# Yugam — Medieval 2.5D RTS (Standalone + Online Multiplayer)
 
-**Play Live on GitHub Pages:** [https://ch4itu.github.io/SovereignVale/](https://ch4itu.github.io/SovereignVale/)
+**Play Live on GitHub Pages:** [https://ch4itu.github.io/Yugam/](https://ch4itu.github.io/Yugam/)
 
 **Play Offline (No HTTP Server Required):** Download [`index.html`](index.html) and double-click it directly in any modern browser — all 94 painted sprites, seamless background music, Tailwind CSS, game engine, and WebRTC multiplayer are self-contained in one file!
 
@@ -18,7 +18,7 @@
 - **Desktop & Mobile Ready:** Full keyboard hotkeys, multi-building placement, drag-line walls, Diplomacy Colors (`Alt+G`), control groups (`Ctrl+1–9`), plus responsive Portrait & Landscape touch controls and Fullscreen mode.
 
 ## Multiplayer
-1. Open [https://ch4itu.github.io/SovereignVale/](https://ch4itu.github.io/SovereignVale/) (or double-click `index.html`) and click **MULTIPLAYER** from the Main Hall to open the **Multiplayer Lobby**.
+1. Open [https://ch4itu.github.io/Yugam/](https://ch4itu.github.io/Yugam/) (or double-click `index.html`) and click **MULTIPLAYER** from the Main Hall to open the **Multiplayer Lobby**.
 2. **Browse & Join:** View all open realms with live **Map Thumbnails**, game mode, format (`1v1`, `2v2`, `FFA`), player/AI roster, chosen Houses, and open seats, or join a Private room directly by **Room Code** or **Invite Link**.
 3. **Host a Realm:** Choose **Public** (listed in the Lobby Browser) or **Private** (invite code only), set a Room Title, and click **Raise Banner (Create Room)**. You can also share your **Room Code** or **Invite Link** at any time.
 4. **Ready-Check & Launch:** Guests choose their **House**, **Banner Color**, and **Team**, then click **I'm Ready**. Once every connected human is ready, the Host clicks **Launch Online**.

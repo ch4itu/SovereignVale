@@ -35,7 +35,7 @@ import {
   WorldState,
 } from './gameTypes';
 
-const STORAGE_KEY = 'sovereign_vale_saved_match_v3';
+const STORAGE_KEY = 'yugam_saved_match_v3';
 
 export interface SavedMatchSummary {
   savedAt: number;

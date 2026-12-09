@@ -153,7 +153,7 @@ export const LobbyBrowserView: React.FC<LobbyBrowserViewProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Sovereign Vale Multiplayer Lobby"
+      aria-label="Yugam Multiplayer Lobby"
       data-overlay-container=""
       data-playground-modal="true"
       style={{touchAction: 'pan-y'}}

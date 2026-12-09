@@ -628,7 +628,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Sovereign Vale Main Menu"
+        aria-label="Yugam Main Menu"
         data-overlay-container=""
         data-playground-modal="true"
         style={{touchAction: 'pan-y'}}
@@ -645,7 +645,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
                   <h1
                     className="text-2xl sm:text-4xl lg:text-[42px] leading-none font-black tracking-[0.12em] bg-gradient-to-b from-[#FFF7D6] via-[#EAB308] to-[#A16207] bg-clip-text text-transparent drop-shadow-[0_3px_6px_rgba(0,0,0,0.9)]"
                     style={{fontFamily: THEME.fontDisplay}}>
-                    SOVEREIGN VALE
+                    YUGAM
                   </h1>
                 </div>
                 <div className="flex items-center gap-2 mt-1">
@@ -966,7 +966,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Sovereign Vale Great Houses Almanac"
+        aria-label="Yugam Great Houses Almanac"
         data-overlay-container=""
         data-playground-modal="true"
         style={{touchAction: 'pan-y'}}
@@ -1109,7 +1109,7 @@ export const PreGameLobbyModal: React.FC<PreGameLobbyProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Sovereign Vale Skirmish Setup"
+      aria-label="Yugam Skirmish Setup"
       data-overlay-container=""
       data-playground-modal="true"
       style={{touchAction: 'pan-y'}}

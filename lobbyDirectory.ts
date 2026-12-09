@@ -24,7 +24,7 @@ export const LOBBY_BROKERS = [
   'wss://test.mosquitto.org:8081/mqtt',
 ] as const;
 
-export const LOBBY_TOPIC_PREFIX = 'sovereignvale/v1/rooms';
+export const LOBBY_TOPIC_PREFIX = 'yugam/v1/rooms';
 export const LOBBY_PROTOCOL_VERSION = 1;
 
 const MAX_INCOMING_PAYLOAD_BYTES = 4096;
@@ -640,7 +640,7 @@ interface BrokerConnState {
 }
 
 /**
- * Discovers active Sovereign Vale rooms across all public MQTT brokers,
+ * Discovers active Yugam rooms across all public MQTT brokers,
  * deduplicates by room code (newest timestamp wins), and prunes stale rooms.
  */
 export class LobbyBrowser {
